@@ -14,18 +14,20 @@ use sudoku_core::{
 };
 use tauri::State;
 
-use crate::adapters::{AtomicJsonRepository, SystemClock};
+use crate::adapters::{AtomicJsonRepository, BackgroundPuzzleCache, SystemClock};
 
 /// Shared application state managed by Tauri.
 #[derive(Debug)]
 pub struct AppHost {
     /// Synchronized domain service handle.
-    pub app: Mutex<SudokuApp<AtomicJsonRepository, SystemClock>>,
+    pub app: Mutex<SudokuApp<AtomicJsonRepository, SystemClock, BackgroundPuzzleCache>>,
 }
 
 impl AppHost {
     /// Wraps an initialized `SudokuApp` in a mutex-guarded Tauri state container.
-    pub const fn new(app: SudokuApp<AtomicJsonRepository, SystemClock>) -> Self {
+    pub const fn new(
+        app: SudokuApp<AtomicJsonRepository, SystemClock, BackgroundPuzzleCache>,
+    ) -> Self {
         Self {
             app: Mutex::new(app),
         }
@@ -43,7 +45,9 @@ pub struct HintResponse {
 
 fn with_app<T>(
     host: &State<'_, AppHost>,
-    f: impl FnOnce(&mut SudokuApp<AtomicJsonRepository, SystemClock>) -> Result<T, String>,
+    f: impl FnOnce(
+        &mut SudokuApp<AtomicJsonRepository, SystemClock, BackgroundPuzzleCache>,
+    ) -> Result<T, String>,
 ) -> Result<T, String> {
     let mut guard = host
         .app
@@ -65,6 +69,20 @@ pub fn start_standard_game(
     with_app(&host, |app| {
         app.start_standard_game(difficulty)
             .map_err(|e| e.to_string())
+    })
+}
+
+#[tauri::command]
+pub fn import_puzzle(host: State<'_, AppHost>, raw: &str) -> Result<AppStateSnapshot, String> {
+    with_app(&host, |app| {
+        app.import_puzzle(raw).map_err(|e| e.to_string())
+    })
+}
+
+#[tauri::command]
+pub fn restart_game(host: State<'_, AppHost>) -> Result<AppStateSnapshot, String> {
+    with_app(&host, |app| {
+        app.restart_current_game().map_err(|e| e.to_string())
     })
 }
 

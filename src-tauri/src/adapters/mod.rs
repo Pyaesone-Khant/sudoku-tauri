@@ -1,11 +1,19 @@
 //! Infrastructure adapters implementing `sudoku-core` boundary traits.
 
+pub mod pregen;
+pub mod window_state;
+
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::PathBuf;
 
 use chrono::{Datelike, Local};
 use sudoku_core::{Clock, DailyDate, DomainError, GameRepository, PersistedState};
+
+pub use pregen::BackgroundPuzzleCache;
+pub use window_state::{
+    is_visible_on_monitors, load_window_bounds, save_window_bounds, MonitorRect, WindowBounds,
+};
 
 /// Crash-safe JSON persistence adapter using write-sync-rename atomic swaps.
 #[derive(Debug, Clone)]
