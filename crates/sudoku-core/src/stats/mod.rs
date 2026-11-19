@@ -30,6 +30,19 @@ pub struct CompletedGameRecord {
     pub completed_on: DailyDate,
 }
 
+/// Single historical completion data point used for per-Difficulty trend charts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DifficultyTrendPoint {
+    /// Final Score achieved for this completed Game.
+    pub final_score: u32,
+    /// Total active Solve Time in seconds.
+    pub solve_time_secs: u64,
+    /// True if completed with zero Mistakes and zero Hints.
+    pub flawless: bool,
+    /// Calendar date completed.
+    pub completed_on: DailyDate,
+}
+
 /// Aggregated statistics for a single Difficulty tier.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DifficultyStats {
@@ -49,6 +62,9 @@ pub struct DifficultyStats {
     pub avg_time_secs: Option<u64>,
     /// Total Flawless Solves (0 Mistakes, 0 Hints).
     pub flawless_solves: u32,
+    /// Last 20 completed non-Imported Games in this Difficulty (chronological: oldest to newest).
+    #[serde(default)]
+    pub recent_trend: Vec<DifficultyTrendPoint>,
 }
 
 /// Full Statistics dashboard projection.
@@ -202,6 +218,16 @@ pub fn build_stats_summary(
             };
             #[allow(clippy::cast_possible_truncation)]
             let flawless_solves = matching.iter().filter(|r| r.flawless).count() as u32;
+            let start = matching.len().saturating_sub(20);
+            let recent_trend = matching[start..]
+                .iter()
+                .map(|r| DifficultyTrendPoint {
+                    final_score: r.score.final_score,
+                    solve_time_secs: r.solve_time_secs,
+                    flawless: r.flawless,
+                    completed_on: r.completed_on,
+                })
+                .collect();
 
             DifficultyStats {
                 difficulty,
@@ -212,6 +238,7 @@ pub fn build_stats_summary(
                 best_time_secs,
                 avg_time_secs,
                 flawless_solves,
+                recent_trend,
             }
         })
         .collect();
@@ -337,5 +364,62 @@ mod tests {
             daily_record(2, "2026-11-17", 1500),
         ];
         assert_eq!(compute_daily_streaks(&records, today), (0, 2));
+    }
+
+    #[test]
+    fn stats_summary_records_chronological_trend_points_capped_at_twenty_excluding_imported() {
+        let today: DailyDate = "2026-11-19".parse().unwrap();
+        let mut records = Vec::new();
+        for i in 1..=25_u64 {
+            #[allow(clippy::cast_possible_truncation)]
+            let score = 2000 + (i as u32) * 10;
+            records.push(CompletedGameRecord {
+                id: i,
+                kind: GameKind::Standard,
+                difficulty: Difficulty::Easy,
+                solve_time_secs: 180 - i,
+                mistakes: 0,
+                hints_used: 0,
+                score: ScoreBreakdown {
+                    earned_score: score,
+                    time_bonus: 0,
+                    mistake_penalty: 0,
+                    hint_penalty: 0,
+                    total_penalty: 0,
+                    final_score: score,
+                },
+                flawless: true,
+                completed_on: today,
+            });
+        }
+        records.push(CompletedGameRecord {
+            id: 99,
+            kind: GameKind::Imported,
+            difficulty: Difficulty::Easy,
+            solve_time_secs: 50,
+            mistakes: 0,
+            hints_used: 0,
+            score: ScoreBreakdown {
+                earned_score: 9999,
+                time_bonus: 0,
+                mistake_penalty: 0,
+                hint_penalty: 0,
+                total_penalty: 0,
+                final_score: 9999,
+            },
+            flawless: true,
+            completed_on: today,
+        });
+
+        let summary = build_stats_summary(&records, [0; 4], 0, 0, today);
+        let easy = summary
+            .by_difficulty
+            .iter()
+            .find(|d| d.difficulty == Difficulty::Easy)
+            .unwrap();
+        assert_eq!(easy.recent_trend.len(), 20);
+        // Oldest of the retained 20 points is #6 (score 2060), newest is #25 (score 2250), Imported excluded.
+        assert_eq!(easy.recent_trend.first().unwrap().final_score, 2060);
+        assert_eq!(easy.recent_trend.last().unwrap().final_score, 2250);
     }
 }

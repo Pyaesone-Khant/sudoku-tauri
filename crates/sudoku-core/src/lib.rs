@@ -30,7 +30,7 @@ pub use solver::{
 };
 pub use stats::{
     CompletedGameRecord, DailyCalendarDay, DailyCalendarMonth, DailyDayState, DifficultyStats,
-    StatsSummary,
+    DifficultyTrendPoint, StatsSummary,
 };
 
 /// Returns the crate version string for diagnostics.
