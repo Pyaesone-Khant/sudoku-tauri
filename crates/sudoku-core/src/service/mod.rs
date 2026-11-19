@@ -250,6 +250,30 @@ impl<R: GameRepository, C: Clock, P: PuzzleSource> SudokuApp<R, C, P> {
         Ok(self.app_snapshot(None))
     }
 
+    /// Computes and applies legal candidate Notes for all empty cells on the focused Game.
+    pub fn auto_fill_notes(&mut self) -> Result<AppStateSnapshot, DomainError> {
+        let changed = self.focused_game_mut_or_err()?.auto_fill_notes()?;
+        if changed {
+            self.persist()?;
+        }
+        Ok(self.app_snapshot(None))
+    }
+
+    /// Toggles `digit` in the Notes across multiple selected cells in one Undoable step.
+    pub fn toggle_notes_batch(
+        &mut self,
+        cells: &[CellIndex],
+        digit: Digit,
+    ) -> Result<AppStateSnapshot, DomainError> {
+        let changed = self
+            .focused_game_mut_or_err()?
+            .toggle_notes_batch(cells, digit)?;
+        if changed {
+            self.persist()?;
+        }
+        Ok(self.app_snapshot(None))
+    }
+
     /// Erases digit and Notes from `cell` on the currently focused Game.
     pub fn erase_cell(&mut self, cell: CellIndex) -> Result<AppStateSnapshot, DomainError> {
         let _ = self.focused_game_mut_or_err()?.erase_cell(cell)?;

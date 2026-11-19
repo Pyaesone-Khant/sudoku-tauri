@@ -21,7 +21,7 @@ pub enum MoveOutcome {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct PeerNoteChange {
+struct NoteChange {
     cell: CellIndex,
     before: NotesMask,
     after: NotesMask,
@@ -34,7 +34,14 @@ struct BoardDelta {
     next_value: Option<Digit>,
     prev_notes: NotesMask,
     next_notes: NotesMask,
-    peer_note_changes: Vec<PeerNoteChange>,
+    peer_note_changes: Vec<NoteChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+enum HistoryEntry {
+    Single(BoardDelta),
+    NoteBatch { changes: Vec<NoteChange> },
 }
 
 /// Authoritative snapshot of a single board cell for the thin frontend.
@@ -104,8 +111,8 @@ pub struct Game {
     solve_time_secs: u64,
     status: GameStatus,
     active_hint: Option<HintSuggestion>,
-    undo_stack: Vec<BoardDelta>,
-    redo_stack: Vec<BoardDelta>,
+    undo_stack: Vec<HistoryEntry>,
+    redo_stack: Vec<HistoryEntry>,
 }
 
 impl Game {
@@ -225,7 +232,7 @@ impl Game {
                 if self.notes[p_idx].contains(digit) {
                     let before = self.notes[p_idx];
                     self.notes[p_idx].remove(digit);
-                    peer_note_changes.push(PeerNoteChange {
+                    peer_note_changes.push(NoteChange {
                         cell: peer,
                         before,
                         after: self.notes[p_idx],
@@ -239,15 +246,14 @@ impl Game {
             self.mistakes = self.mistakes.saturating_add(1);
         }
 
-        self.undo_stack.push(BoardDelta {
+        self.push_history(HistoryEntry::Single(BoardDelta {
             cell,
             prev_value,
             next_value: Some(digit),
             prev_notes,
             next_notes: NotesMask::EMPTY,
             peer_note_changes,
-        });
-        self.redo_stack.clear();
+        }));
 
         if is_correct && self.is_board_complete() {
             self.status = GameStatus::Completed;
@@ -277,15 +283,105 @@ impl Game {
         self.notes[idx].toggle(digit);
         let next_notes = self.notes[idx];
 
-        self.undo_stack.push(BoardDelta {
+        self.push_history(HistoryEntry::Single(BoardDelta {
             cell,
             prev_value: None,
             next_value: None,
             prev_notes,
             next_notes,
             peer_note_changes: Vec::new(),
-        });
-        self.redo_stack.clear();
+        }));
+        Ok(true)
+    }
+
+    /// Computes and applies legal candidate Notes for all empty editable cells in a single Undoable step.
+    ///
+    /// Returns `true` if any cell's Notes changed; placed cells flagged as Mistakes are ignored
+    /// so true solution candidates are never hidden from peers.
+    pub fn auto_fill_notes(&mut self) -> Result<bool, DomainError> {
+        self.ensure_active()?;
+        let mut changes = Vec::new();
+
+        for idx in 0..CellIndex::BOARD_SIZE {
+            let Ok(cell) = CellIndex::new(idx) else {
+                continue;
+            };
+            if self.puzzle.is_given(cell) || self.values[idx].is_some() {
+                continue;
+            }
+            let target = self.legal_notes_for(cell);
+            let before = self.notes[idx];
+            if target != before {
+                self.notes[idx] = target;
+                changes.push(NoteChange {
+                    cell,
+                    before,
+                    after: target,
+                });
+            }
+        }
+
+        if changes.is_empty() {
+            return Ok(false);
+        }
+        self.push_history(HistoryEntry::NoteBatch { changes });
+        Ok(true)
+    }
+
+    /// Toggles `digit` across a batch of cells in a single Undoable step.
+    ///
+    /// Empty editable targets without `digit` cause `digit` to be added across all empty editable
+    /// targets; if every target already holds `digit`, it is removed from all of them.
+    pub fn toggle_notes_batch(
+        &mut self,
+        cells: &[CellIndex],
+        digit: Digit,
+    ) -> Result<bool, DomainError> {
+        self.ensure_active()?;
+        let mut seen = [false; CellIndex::BOARD_SIZE];
+        let mut targets = Vec::new();
+
+        for &cell in cells {
+            let idx = cell.as_usize();
+            if seen[idx] || self.puzzle.is_given(cell) || self.values[idx].is_some() {
+                continue;
+            }
+            seen[idx] = true;
+            targets.push(cell);
+        }
+
+        if targets.is_empty() {
+            return Ok(false);
+        }
+
+        let should_add = targets
+            .iter()
+            .any(|cell| !self.notes[cell.as_usize()].contains(digit));
+        let mut changes = Vec::new();
+
+        for cell in targets {
+            let idx = cell.as_usize();
+            let before = self.notes[idx];
+            let mut after = before;
+            if should_add {
+                after.insert(digit);
+            } else {
+                after.remove(digit);
+            }
+            if after != before {
+                self.notes[idx] = after;
+                changes.push(NoteChange {
+                    cell,
+                    before,
+                    after,
+                });
+            }
+        }
+
+        if changes.is_empty() {
+            return Ok(false);
+        }
+        self.push_history(HistoryEntry::NoteBatch { changes });
         Ok(true)
     }
 
@@ -309,45 +405,34 @@ impl Game {
         self.notes[idx].clear();
         self.active_hint = None;
 
-        self.undo_stack.push(BoardDelta {
+        self.push_history(HistoryEntry::Single(BoardDelta {
             cell,
             prev_value,
             next_value: None,
             prev_notes,
             next_notes: NotesMask::EMPTY,
             peer_note_changes: Vec::new(),
-        });
-        self.redo_stack.clear();
+        }));
         Ok(true)
     }
 
     /// Reverts the last board/Notes change without altering Mistakes, Hints, or Earned Score tracking.
     pub fn undo(&mut self) -> Result<(), DomainError> {
         self.ensure_active()?;
-        let delta = self.undo_stack.pop().ok_or(DomainError::NothingToUndo)?;
-        let idx = delta.cell.as_usize();
-        self.values[idx] = delta.prev_value;
-        self.notes[idx] = delta.prev_notes;
-        for peer_change in &delta.peer_note_changes {
-            self.notes[peer_change.cell.as_usize()] = peer_change.before;
-        }
+        let entry = self.undo_stack.pop().ok_or(DomainError::NothingToUndo)?;
+        self.apply_history_entry(&entry, false);
         self.active_hint = None;
-        self.redo_stack.push(delta);
+        self.redo_stack.push(entry);
         Ok(())
     }
 
     /// Reapplies the last undone board/Notes change.
     pub fn redo(&mut self) -> Result<(), DomainError> {
         self.ensure_active()?;
-        let delta = self.redo_stack.pop().ok_or(DomainError::NothingToRedo)?;
-        let idx = delta.cell.as_usize();
-        self.values[idx] = delta.next_value;
-        self.notes[idx] = delta.next_notes;
-        for peer_change in &delta.peer_note_changes {
-            self.notes[peer_change.cell.as_usize()] = peer_change.after;
-        }
+        let entry = self.redo_stack.pop().ok_or(DomainError::NothingToRedo)?;
+        self.apply_history_entry(&entry, true);
         self.active_hint = None;
-        self.undo_stack.push(delta);
+        self.undo_stack.push(entry);
         if self.is_board_complete() {
             self.status = GameStatus::Completed;
         }
@@ -489,6 +574,55 @@ impl Game {
         } else {
             Err(DomainError::GameNotActive)
         }
+    }
+
+    fn push_history(&mut self, entry: HistoryEntry) {
+        self.undo_stack.push(entry);
+        self.redo_stack.clear();
+    }
+
+    fn apply_history_entry(&mut self, entry: &HistoryEntry, forward: bool) {
+        match entry {
+            HistoryEntry::Single(delta) => {
+                let idx = delta.cell.as_usize();
+                self.values[idx] = if forward {
+                    delta.next_value
+                } else {
+                    delta.prev_value
+                };
+                self.notes[idx] = if forward {
+                    delta.next_notes
+                } else {
+                    delta.prev_notes
+                };
+                for peer_change in &delta.peer_note_changes {
+                    self.notes[peer_change.cell.as_usize()] = if forward {
+                        peer_change.after
+                    } else {
+                        peer_change.before
+                    };
+                }
+            }
+            HistoryEntry::NoteBatch { changes } => {
+                for change in changes {
+                    self.notes[change.cell.as_usize()] =
+                        if forward { change.after } else { change.before };
+                }
+            }
+        }
+    }
+
+    fn legal_notes_for(&self, cell: CellIndex) -> NotesMask {
+        let mut mask = NotesMask::ALL;
+        for peer in cell.peers() {
+            let p_idx = peer.as_usize();
+            if let Some(d) = self.values[p_idx] {
+                if d == self.puzzle.solution[p_idx] {
+                    mask.remove(d);
+                }
+            }
+        }
+        mask
     }
 
     fn is_board_complete(&self) -> bool {
@@ -660,5 +794,104 @@ mod tests {
         game.resume().unwrap();
         game.add_solve_time(12);
         assert_eq!(game.solve_time_secs(), 12);
+    }
+
+    #[test]
+    fn auto_fill_notes_populates_legal_candidates_and_undoes_atomically() {
+        let mut game = sample_game();
+        let editable = first_editable_cell(&game);
+        let correct = game.puzzle().solution_digit(editable).unwrap();
+
+        // Populate Notes across all empty cells in a single Undoable step.
+        assert!(game.auto_fill_notes().unwrap());
+        let snap = game.snapshot();
+        assert!(snap.can_undo);
+        let cell_notes = &snap.cells[editable.as_usize()].notes;
+        assert!(cell_notes.contains(&correct.get()));
+        for peer in editable.peers() {
+            if let Some(peer_val) = snap.cells[peer.as_usize()].value {
+                assert!(!cell_notes.contains(&peer_val));
+            }
+        }
+
+        // Calling again without board changes is a no-op.
+        assert!(!game.auto_fill_notes().unwrap());
+
+        // Single Undo clears all auto-filled Notes; Redo restores them identically.
+        game.undo().unwrap();
+        assert!(game.snapshot().cells[editable.as_usize()].notes.is_empty());
+        game.redo().unwrap();
+        assert_eq!(
+            game.snapshot().cells[editable.as_usize()].notes,
+            *cell_notes
+        );
+    }
+
+    #[test]
+    fn auto_fill_notes_ignores_unfixed_mistake_cells_so_true_candidate_stays_legal() {
+        let mut game = sample_game();
+        let editable = first_editable_cell(&game);
+        let editable_peer = editable
+            .peers()
+            .into_iter()
+            .find(|&p| !game.puzzle().is_given(p))
+            .unwrap();
+        let peer_solution = game.puzzle().solution_digit(editable_peer).unwrap();
+
+        // Place `peer_solution` into `editable` (which is a Mistake unless solutions match—they differ in same peer group!).
+        assert_eq!(
+            game.place_digit(editable, peer_solution).unwrap(),
+            MoveOutcome::Mistake
+        );
+
+        assert!(game.auto_fill_notes().unwrap());
+        assert!(game.snapshot().cells[editable_peer.as_usize()]
+            .notes
+            .contains(&peer_solution.get()));
+    }
+
+    #[test]
+    fn toggle_notes_batch_adds_then_removes_uniformly_in_one_undo_step() {
+        let mut game = sample_game();
+        let empty_cells: Vec<CellIndex> = (0..81)
+            .filter_map(|i| CellIndex::new(i).ok())
+            .filter(|&c| game.puzzle().givens[c.as_usize()].is_none())
+            .take(3)
+            .collect();
+        let given_cell = CellIndex::new(
+            game.puzzle()
+                .givens
+                .iter()
+                .position(Option::is_some)
+                .unwrap(),
+        )
+        .unwrap();
+        let digit = Digit::new(4).unwrap();
+
+        // Pre-seed the first cell with digit 4.
+        assert!(game.toggle_note(empty_cells[0], digit).unwrap());
+
+        // Batch with mixed targets + a Given -> adds digit 4 to remaining empty cells in 1 step.
+        let batch = vec![empty_cells[0], empty_cells[1], empty_cells[2], given_cell];
+        assert!(game.toggle_notes_batch(&batch, digit).unwrap());
+        let snap = game.snapshot();
+        for &c in &empty_cells {
+            assert!(snap.cells[c.as_usize()].notes.contains(&4));
+        }
+        assert!(snap.cells[given_cell.as_usize()].notes.is_empty());
+
+        // Calling batch again now that all empty targets have 4 removes 4 from all of them.
+        assert!(game.toggle_notes_batch(&batch, digit).unwrap());
+        let snap_after_remove = game.snapshot();
+        for &c in &empty_cells {
+            assert!(!snap_after_remove.cells[c.as_usize()].notes.contains(&4));
+        }
+
+        // Single Undo restores all 3 simultaneously.
+        game.undo().unwrap();
+        let snap_after_undo = game.snapshot();
+        for &c in &empty_cells {
+            assert!(snap_after_undo.cells[c.as_usize()].notes.contains(&4));
+        }
     }
 }
