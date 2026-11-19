@@ -8,6 +8,7 @@ import {
   type StatsSummary,
 } from '../../api/types';
 import { useGame } from '../../context/GameProvider';
+import { DifficultyTrendChart } from './DifficultyTrendChart';
 
 /**
  * Per-Difficulty Statistics, Win Streak, Daily Streak, and Recent History dashboard.
@@ -170,6 +171,13 @@ export function StatsView() {
             }
           />
         </div>
+
+        {activeDiffStats.recent_trend && activeDiffStats.recent_trend.length > 0 ? (
+          <DifficultyTrendChart
+            difficulty={selectedDifficulty}
+            points={activeDiffStats.recent_trend}
+          />
+        ) : null}
       </div>
 
       {/* Recent Completed History */}

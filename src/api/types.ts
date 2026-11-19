@@ -155,6 +155,14 @@ export interface CompletedGameRecord {
   completed_on: DailyDate;
 }
 
+/** Single historical completion data point used for per-Difficulty trend charts. */
+export interface DifficultyTrendPoint {
+  final_score: number;
+  solve_time_secs: number;
+  flawless: boolean;
+  completed_on: DailyDate;
+}
+
 /** Aggregated statistics for a single Difficulty tier. */
 export interface DifficultyStats {
   difficulty: Difficulty;
@@ -165,6 +173,7 @@ export interface DifficultyStats {
   best_time_secs: number | null;
   avg_time_secs: number | null;
   flawless_solves: number;
+  recent_trend?: DifficultyTrendPoint[];
 }
 
 /** Full Statistics dashboard projection. */

@@ -104,6 +104,40 @@ export function DailyCalendarView() {
     return calendar.days.find((d) => d.date.day === selectedDayNum) ?? calendar.days[0] ?? null;
   }, [calendar, selectedDayNum]);
 
+  const monthStats = useMemo(() => {
+    if (!calendar) {
+      return { unlockedCount: 0, solvedCount: 0, flawlessCount: 0, nextUnsolved: null as number | null };
+    }
+    let unlockedCount = 0;
+    let solvedCount = 0;
+    let flawlessCount = 0;
+    const unsolvedDays: number[] = [];
+
+    for (const entry of calendar.days) {
+      if (entry.state.status === 'FutureLocked') {
+        continue;
+      }
+      unlockedCount += 1;
+      if (entry.state.status === 'Completed') {
+        solvedCount += 1;
+        if (entry.state.record.flawless) {
+          flawlessCount += 1;
+        }
+      } else {
+        unsolvedDays.push(entry.date.day);
+      }
+    }
+
+    const isCurrentMonth =
+      calendar.year === calendar.today.year && calendar.month === calendar.today.month;
+    const nextUnsolved =
+      isCurrentMonth && unsolvedDays.includes(calendar.today.day)
+        ? calendar.today.day
+        : (unsolvedDays[unsolvedDays.length - 1] ?? null);
+
+    return { unlockedCount, solvedCount, flawlessCount, nextUnsolved };
+  }, [calendar]);
+
   const leadingBlanks = firstWeekdayOffset(cursor.year, cursor.month);
   const trailingBlanks = calendar
     ? Math.max(0, 42 - (leadingBlanks + calendar.days.length))
@@ -243,6 +277,52 @@ export function DailyCalendarView() {
               </div>
             </div>
           </div>
+
+          {calendar ? (
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-3.5 shadow-xs">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-medium text-[var(--ink-primary)]">Monthly Progress</span>
+                <span className="tabular-nums text-[11px] font-medium text-[var(--ink-secondary)]">
+                  {monthStats.solvedCount} / {monthStats.unlockedCount} solved
+                </span>
+              </div>
+
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                <div
+                  className="h-full rounded-full bg-[var(--ink-success)] transition-all duration-300"
+                  style={{
+                    width: `${
+                      monthStats.unlockedCount > 0
+                        ? Math.round((monthStats.solvedCount / monthStats.unlockedCount) * 100)
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+
+              <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--ink-secondary)]">
+                <span className="inline-flex items-center gap-1">
+                  <Award className="h-3 w-3 text-[var(--ink-gold)]" />
+                  {monthStats.flawlessCount} Flawless
+                </span>
+                {monthStats.nextUnsolved !== null ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (monthStats.nextUnsolved !== null) {
+                        setSelectedDayNum(monthStats.nextUnsolved);
+                      }
+                    }}
+                    className="rounded-md bg-[var(--cta-tonal-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--cta-tonal-ink)] transition-colors hover:bg-[var(--cta-tonal-hover)]"
+                  >
+                    Next Unsolved
+                  </button>
+                ) : (
+                  <span className="font-medium text-[var(--ink-success)]">All caught up</span>
+                )}
+              </div>
+            </div>
+          ) : null}
 
           {selectedDay ? (
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">

@@ -250,6 +250,20 @@ function createMockClient(initial: AppStateSnapshot): SudokuClient {
           best_time_secs: 120,
           avg_time_secs: 180,
           flawless_solves: 2,
+          recent_trend: [
+            {
+              final_score: 2100,
+              solve_time_secs: 240,
+              flawless: false,
+              completed_on: { year: 2026, month: 11, day: 17 },
+            },
+            {
+              final_score: 2600,
+              solve_time_secs: 120,
+              flawless: true,
+              completed_on: { year: 2026, month: 11, day: 18 },
+            },
+          ],
         },
         {
           difficulty: 'Hard' as const,
@@ -781,5 +795,95 @@ describe('Sudoku Play View', () => {
 
     const elimMarks = elimCell.querySelectorAll('[data-hint-role="eliminate"]');
     expect(Array.from(elimMarks).map((el) => el.textContent)).toEqual(['3']);
+  });
+
+  it('shows Monthly Progress and jumps to next unsolved date in Daily Calendar', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: null,
+      has_in_progress_standard: false,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+    vi.mocked(client.getDailyCalendar).mockResolvedValueOnce({
+      year: 2026,
+      month: 11,
+      today: { year: 2026, month: 11, day: 19 },
+      daily_streak_current: 1,
+      daily_streak_best: 3,
+      days: [
+        {
+          date: { year: 2026, month: 11, day: 17 },
+          difficulty: 'Easy',
+          state: { status: 'Playable' },
+        },
+        {
+          date: { year: 2026, month: 11, day: 18 },
+          difficulty: 'Medium',
+          state: { status: 'Playable' },
+        },
+        {
+          date: { year: 2026, month: 11, day: 19 },
+          difficulty: 'Hard',
+          state: {
+            status: 'Completed',
+            record: {
+              id: 5,
+              kind: { type: 'Daily', date: { year: 2026, month: 11, day: 19 } },
+              difficulty: 'Hard',
+              solve_time_secs: 300,
+              mistakes: 0,
+              hints_used: 0,
+              score: {
+                earned_score: 3000,
+                time_bonus: 500,
+                mistake_penalty: 0,
+                hint_penalty: 0,
+                total_penalty: 0,
+                final_score: 3500,
+              },
+              flawless: true,
+              completed_on: { year: 2026, month: 11, day: 19 },
+            },
+          },
+        },
+        {
+          date: { year: 2026, month: 11, day: 20 },
+          difficulty: 'Hard',
+          state: { status: 'FutureLocked' },
+        },
+      ],
+    });
+
+    render(<App client={client} />);
+    await user.click(screen.getByRole('button', { name: 'Daily' }));
+
+    expect(await screen.findByText('1 / 3 solved')).toBeInTheDocument();
+    expect(screen.getByText('1 Flawless')).toBeInTheDocument();
+
+    // Today (Nov 19) is completed; clicking "Next Unsolved" jumps to the latest unsolved catch-up day (Nov 18).
+    await user.click(screen.getByRole('button', { name: /Next Unsolved/i }));
+    expect(screen.getByText('Nov 18, 2026')).toBeInTheDocument();
+  });
+
+  it('renders Score and Solve Time trend SVG charts on StatsView', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: null,
+      has_in_progress_standard: false,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    await user.click(screen.getByRole('button', { name: 'Stats' }));
+
+    expect(await screen.findByRole('img', { name: 'Easy Final Score trend' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Solve Time' }));
+    expect(screen.getByRole('img', { name: 'Easy Solve Time trend' })).toBeInTheDocument();
   });
 });
