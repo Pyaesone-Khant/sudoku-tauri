@@ -42,7 +42,7 @@ export function HintBanner() {
           type="button"
           disabled={meta.isBusy}
           onClick={() => void actions.applyHint()}
-          className="rounded-md bg-[var(--accent)] px-2.5 py-1 text-[12px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          className="rounded-md bg-[var(--cta-primary-bg)] px-2.5 py-1 text-[12px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)] disabled:opacity-50"
         >
           {ctaLabel}
         </button>

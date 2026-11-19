@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { applyThemeToDocument, type ResolvedTheme } from '../theme/theme';
 
 /** Supported appearance modes matching macOS desktop conventions. */
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -59,11 +60,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', handler);
   }, []);
 
-  const resolvedTheme: 'light' | 'dark' =
+  const resolvedTheme: ResolvedTheme =
     prefs.theme === 'system' ? (systemDark ? 'dark' : 'light') : prefs.theme;
 
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme;
+    applyThemeToDocument(resolvedTheme);
   }, [resolvedTheme]);
 
   useEffect(() => {

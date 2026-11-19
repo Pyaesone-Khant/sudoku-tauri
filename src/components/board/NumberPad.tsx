@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useGame } from '../../context/GameProvider';
+import { CELEBRATION_PALETTE } from '../../theme/theme';
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
@@ -12,20 +13,20 @@ interface MicroSpark {
 }
 
 const MICRO_SPARKS: readonly MicroSpark[] = [
-  { tx: '-26px', ty: '-22px', rot: '-45deg', color: '#0066cc', delay: '0ms' },
-  { tx: '-10px', ty: '-30px', rot: '25deg', color: '#34c759', delay: '20ms' },
-  { tx: '12px', ty: '-28px', rot: '-20deg', color: '#f5b942', delay: '10ms' },
-  { tx: '28px', ty: '-18px', rot: '50deg', color: '#5e9eff', delay: '25ms' },
-  { tx: '30px', ty: '4px', rot: '80deg', color: '#af52de', delay: '15ms' },
-  { tx: '22px', ty: '24px', rot: '120deg', color: '#34c759', delay: '30ms' },
-  { tx: '-2px', ty: '28px', rot: '-75deg', color: '#f5b942', delay: '10ms' },
-  { tx: '-24px', ty: '22px', rot: '-110deg', color: '#ff6961', delay: '20ms' },
-  { tx: '-30px', ty: '2px', rot: '-55deg', color: '#5e9eff', delay: '5ms' },
-  { tx: '0px', ty: '-34px', rot: '40deg', color: '#0066cc', delay: '35ms' },
+  { tx: '-26px', ty: '-22px', rot: '-45deg', color: CELEBRATION_PALETTE[0], delay: '0ms' },
+  { tx: '-10px', ty: '-30px', rot: '25deg', color: CELEBRATION_PALETTE[2], delay: '20ms' },
+  { tx: '12px', ty: '-28px', rot: '-20deg', color: CELEBRATION_PALETTE[3], delay: '10ms' },
+  { tx: '28px', ty: '-18px', rot: '50deg', color: CELEBRATION_PALETTE[1], delay: '25ms' },
+  { tx: '30px', ty: '4px', rot: '80deg', color: CELEBRATION_PALETTE[5], delay: '15ms' },
+  { tx: '22px', ty: '24px', rot: '120deg', color: CELEBRATION_PALETTE[2], delay: '30ms' },
+  { tx: '-2px', ty: '28px', rot: '-75deg', color: CELEBRATION_PALETTE[3], delay: '10ms' },
+  { tx: '-24px', ty: '22px', rot: '-110deg', color: CELEBRATION_PALETTE[4], delay: '20ms' },
+  { tx: '-30px', ty: '2px', rot: '-55deg', color: CELEBRATION_PALETTE[1], delay: '5ms' },
+  { tx: '0px', ty: '-34px', rot: '40deg', color: CELEBRATION_PALETTE[0], delay: '35ms' },
 ];
 
 /**
- * 3x3 digit input pad showing remaining counts, subtly dimming completed digits,
+ * 3x3 tactile keycap digit pad showing remaining counts, subtly dimming completed digits,
  * and firing a crisp micro-confetti burst the moment a digit reaches all 9 placements.
  */
 export function NumberPad() {
@@ -57,12 +58,12 @@ export function NumberPad() {
             aria-label={`Enter ${digit}${notesMode ? ' as Note' : ''}, ${
               completed ? 'all 9 placed' : `${remaining} remaining`
             }`}
-            className={`relative flex h-11 flex-col items-center justify-center overflow-visible rounded-lg border transition-colors disabled:cursor-not-allowed ${
+            className={`relative flex h-12 flex-col items-center justify-center overflow-visible rounded-xl border transition-all disabled:cursor-not-allowed ${
               isCelebrating
                 ? 'border-[var(--ink-success)] bg-[var(--cell-hint)] text-[var(--ink-success)] ring-2 ring-[var(--ink-success)]/40'
                 : completed
-                  ? 'border-[var(--border-hairline)] bg-[var(--surface-subtle)]/60 text-[var(--ink-muted)] opacity-45'
-                  : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50'
+                  ? 'border-transparent bg-[var(--surface-subtle)]/55 text-[var(--ink-muted)] opacity-45'
+                  : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] shadow-xs hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/45'
             }`}
           >
             <span className="tabular-nums text-[19px] font-semibold leading-none">{digit}</span>

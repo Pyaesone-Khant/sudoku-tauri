@@ -114,7 +114,7 @@ export function VictorySummary({
             <button
               type="button"
               onClick={onNewStandardGame}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--cta-primary-bg)] px-3 py-2 text-[13px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)]"
             >
               <Plus className="h-4 w-4" />
               New Game

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SudokuClient } from './api/sudokuClient';
 import type { AppStateSnapshot, CellSnapshot, GameSnapshot } from './api/types';
 import { App } from './App';
+import { DARK_THEME, LIGHT_THEME } from './theme/theme';
 
 function buildCells(overrides: Partial<CellSnapshot>[] = []): CellSnapshot[] {
   return Array.from({ length: 81 }, (_, index) => ({
@@ -598,5 +599,33 @@ describe('Sudoku Play View', () => {
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Final Score 2,500'));
     });
+  });
+
+  it('applies centralized theme tokens from theme.ts when switching Light and Dark modes', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: null,
+      has_in_progress_standard: false,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    await user.click(await screen.findByRole('button', { name: 'Appearance settings' }));
+
+    const settings = await screen.findByRole('dialog', { name: 'Settings' });
+    await user.click(within(settings).getByRole('button', { name: 'Dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.style.getPropertyValue('--cta-primary-bg')).toBe(
+      DARK_THEME['--cta-primary-bg'],
+    );
+
+    await user.click(within(settings).getByRole('button', { name: 'Light' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.style.getPropertyValue('--cta-primary-bg')).toBe(
+      LIGHT_THEME['--cta-primary-bg'],
+    );
   });
 });

@@ -109,7 +109,7 @@ export function ImportPuzzleDialog({
           <button
             type="submit"
             disabled={isBusy || tokenCount === 0}
-            className="rounded-lg bg-[var(--accent)] px-4 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="rounded-lg bg-[var(--cta-primary-bg)] px-4 py-1.5 text-[12px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)] disabled:opacity-50"
           >
             Validate &amp; Play
           </button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { CELEBRATION_PALETTE } from '../../theme/theme';
 
 interface ConfettiCanvasProps {
   /** Triggers a fresh celebration burst whenever `active` is true for a new `burstKey`. */
@@ -19,8 +20,6 @@ interface Particle {
   life: number;
   maxLife: number;
 }
-
-const PALETTE = ['#0066cc', '#5e9eff', '#34c759', '#f5b942', '#ff6961', '#af52de'] as const;
 
 /**
  * Lightweight zero-dependency HTML5 canvas confetti overlay for Puzzle completion.
@@ -76,7 +75,7 @@ export function ConfettiCanvas({ active, burstKey }: ConfettiCanvasProps) {
           vy: Math.sin(angle) * speed - 2.2,
           size: 5 + Math.random() * 4,
           aspect: 0.45 + Math.random() * 0.55,
-          color: PALETTE[i % PALETTE.length] ?? '#0066cc',
+          color: CELEBRATION_PALETTE[i % CELEBRATION_PALETTE.length] ?? CELEBRATION_PALETTE[0],
           rotation: Math.random() * Math.PI * 2,
           spin: (Math.random() - 0.5) * 0.24,
           life: 0,

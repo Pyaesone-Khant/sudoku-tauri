@@ -289,7 +289,7 @@ export function DailyCalendarView() {
                     type="button"
                     disabled={meta.isBusy}
                     onClick={() => void actions.openDailyChallenge(formatIsoDate(selectedDay.date))}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--cta-primary-bg)] px-3.5 py-2 text-[13px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)] disabled:opacity-50"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     {selectedDay.state.status === 'InProgress'

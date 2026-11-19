@@ -1,8 +1,10 @@
-import { Eraser, Lightbulb, Pause, Pencil, Play, Redo2, Undo2 } from 'lucide-react';
+import { Eraser, Lightbulb, Pencil, Redo2, Undo2 } from 'lucide-react';
 import { useGame } from '../../context/GameProvider';
 
 /**
- * Primary solving tools: Undo, Redo, Erase, Notes mode toggle, Smart Hint, and Pause/Resume.
+ * Two-tier solving tools:
+ * 1) Quiet ghost edit strip (`Undo`, `Redo`, `Erase`)
+ * 2) Prominent solving-aid pills (`Notes` toggle, `Hint`)
  */
 export function ControlBar() {
   const { state, actions, meta } = useGame();
@@ -13,84 +15,78 @@ export function ControlBar() {
   }
 
   const isActive = game.status === 'Active';
-  const isPaused = game.status === 'Paused';
   const disabledMove = !isActive || meta.isBusy;
 
-  const baseBtn =
-    'flex flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-1.5 text-[11px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40';
+  const ghostBtn =
+    'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-control)] hover:text-[var(--ink-primary)] disabled:cursor-not-allowed disabled:opacity-35';
 
   return (
-    <div className="grid grid-cols-3 gap-2">
-      <button
-        type="button"
-        disabled={disabledMove || !game.can_undo}
-        onClick={() => void actions.undo()}
-        title="Undo (⌘Z)"
-        className={baseBtn}
-      >
-        <Undo2 className="h-4 w-4" />
-        Undo
-      </button>
+    <div className="flex flex-col gap-2">
+      {/* Row 1: Quiet edit tools without heavy borders */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--surface-subtle)]/75 p-1">
+        <button
+          type="button"
+          disabled={disabledMove || !game.can_undo}
+          onClick={() => void actions.undo()}
+          title="Undo (⌘Z)"
+          className={ghostBtn}
+        >
+          <Undo2 className="h-3.5 w-3.5" />
+          Undo
+        </button>
 
-      <button
-        type="button"
-        disabled={disabledMove || !game.can_redo}
-        onClick={() => void actions.redo()}
-        title="Redo (⌘⇧Z)"
-        className={baseBtn}
-      >
-        <Redo2 className="h-4 w-4" />
-        Redo
-      </button>
+        <button
+          type="button"
+          disabled={disabledMove || !game.can_redo}
+          onClick={() => void actions.redo()}
+          title="Redo (⌘⇧Z)"
+          className={ghostBtn}
+        >
+          <Redo2 className="h-3.5 w-3.5" />
+          Redo
+        </button>
 
-      <button
-        type="button"
-        disabled={disabledMove || state.selectedCell === null}
-        onClick={() => void actions.eraseSelected()}
-        title="Erase (⌫)"
-        className={baseBtn}
-      >
-        <Eraser className="h-4 w-4" />
-        Erase
-      </button>
+        <button
+          type="button"
+          disabled={disabledMove || state.selectedCell === null}
+          onClick={() => void actions.eraseSelected()}
+          title="Erase (⌫)"
+          className={ghostBtn}
+        >
+          <Eraser className="h-3.5 w-3.5" />
+          Erase
+        </button>
+      </div>
 
-      <button
-        type="button"
-        disabled={!isActive}
-        aria-pressed={notesMode}
-        onClick={actions.toggleNotesMode}
-        title="Toggle Notes (N)"
-        className={`flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
-          notesMode
-            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-            : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
-        }`}
-      >
-        <Pencil className="h-4 w-4" />
-        Notes
-      </button>
+      {/* Row 2: Prominent 2-up solving-power pills */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={!isActive}
+          aria-pressed={notesMode}
+          onClick={actions.toggleNotesMode}
+          title="Toggle Notes (N)"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+            notesMode
+              ? 'border-[var(--accent)] bg-[var(--cta-tonal-bg)] text-[var(--cta-tonal-ink)]'
+              : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+          }`}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          Notes {notesMode ? 'On' : ''}
+        </button>
 
-      <button
-        type="button"
-        disabled={disabledMove}
-        onClick={() => void actions.requestHint()}
-        title="Smart Hint (H)"
-        className={baseBtn}
-      >
-        <Lightbulb className="h-4 w-4" />
-        Hint
-      </button>
-
-      <button
-        type="button"
-        disabled={game.status === 'Completed' || meta.isBusy}
-        onClick={() => void (isPaused ? actions.resumeGame() : actions.pauseGame())}
-        title="Pause / Resume (P)"
-        className={baseBtn}
-      >
-        {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-        {isPaused ? 'Resume' : 'Pause'}
-      </button>
+        <button
+          type="button"
+          disabled={disabledMove}
+          onClick={() => void actions.requestHint()}
+          title="Smart Hint (H)"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--hint-pill-bg)] py-2 text-[12px] font-medium text-[var(--hint-pill-ink)] transition-colors hover:bg-[var(--hint-pill-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Lightbulb className="h-3.5 w-3.5" />
+          Hint
+        </button>
+      </div>
     </div>
   );
 }

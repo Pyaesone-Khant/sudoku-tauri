@@ -85,7 +85,7 @@ export function SudokuBoard() {
           <button
             type="button"
             onClick={() => void actions.resumeGame()}
-            className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+            className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-[var(--cta-primary-bg)] px-4 py-2 text-[13px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)]"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             Resume
