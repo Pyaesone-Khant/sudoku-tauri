@@ -51,6 +51,8 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> 
     let hint_item = MenuItemBuilder::with_id("menu_hint", "Smart Hint").build(app)?;
     let notes_item =
         MenuItemBuilder::with_id("menu_toggle_notes", "Toggle Notes Mode").build(app)?;
+    let auto_notes_item =
+        MenuItemBuilder::with_id("menu_auto_fill_notes", "Auto-Fill Notes").build(app)?;
 
     let move_submenu = SubmenuBuilder::new(app, "Move")
         .item(&undo_item)
@@ -58,6 +60,7 @@ pub fn build_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> 
         .separator()
         .item(&hint_item)
         .item(&notes_item)
+        .item(&auto_notes_item)
         .build()?;
 
     let tab_play = MenuItemBuilder::with_id("menu_tab_play", "Play")

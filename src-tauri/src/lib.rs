@@ -126,6 +126,8 @@ pub fn run() {
             commands::switch_active_slot,
             commands::place_digit,
             commands::toggle_note,
+            commands::auto_fill_notes,
+            commands::toggle_notes_batch,
             commands::erase_cell,
             commands::undo,
             commands::redo,

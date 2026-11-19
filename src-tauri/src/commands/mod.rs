@@ -138,6 +138,31 @@ pub fn toggle_note(
 }
 
 #[tauri::command]
+pub fn auto_fill_notes(host: State<'_, AppHost>) -> Result<AppStateSnapshot, String> {
+    with_app(&host, |app| {
+        app.auto_fill_notes().map_err(|e| e.to_string())
+    })
+}
+
+#[tauri::command]
+pub fn toggle_notes_batch(
+    host: State<'_, AppHost>,
+    cells: Vec<usize>,
+    digit: u8,
+) -> Result<AppStateSnapshot, String> {
+    let cell_indices = cells
+        .into_iter()
+        .map(CellIndex::new)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    let digit_val = Digit::new(digit).map_err(|e| e.to_string())?;
+    with_app(&host, |app| {
+        app.toggle_notes_batch(&cell_indices, digit_val)
+            .map_err(|e| e.to_string())
+    })
+}
+
+#[tauri::command]
 pub fn erase_cell(host: State<'_, AppHost>, cell: usize) -> Result<AppStateSnapshot, String> {
     let cell_idx = CellIndex::new(cell).map_err(|e| e.to_string())?;
     with_app(&host, |app| {
