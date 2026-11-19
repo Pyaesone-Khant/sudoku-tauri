@@ -14,7 +14,7 @@ pub mod stats;
 
 pub use error::DomainError;
 pub use game::{CellSnapshot, Game, GameSnapshot, MoveOutcome};
-pub use generator::{generate_daily_puzzle, generate_standard_puzzle};
+pub use generator::{generate_daily_puzzle, generate_standard_puzzle, parse_imported_puzzle};
 pub use model::{
     CellIndex, DailyDate, Difficulty, Digit, GameKind, GameStatus, NotesMask, Puzzle, Weekday,
 };

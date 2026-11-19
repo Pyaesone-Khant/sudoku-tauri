@@ -11,12 +11,16 @@ A 9×9 Sudoku starting grid with a guaranteed unique solution and an assigned Di
 _Avoid_: Level, stage, map
 
 **Game**:
-A player's single play session on a Puzzle (either a Standard Game or a Daily Challenge), tracking board progress, Mistakes, Hints used, Solve Time, and status (`Active`, `Paused`, `Completed`, or `Abandoned`). At most one Standard Game and one Daily Challenge may be in progress simultaneously.
+A player's single play session on a Puzzle (a Standard Game, a Daily Challenge, or an Imported Puzzle), tracking board progress, Mistakes, Hints used, Solve Time, and status (`Active`, `Paused`, `Completed`, or `Abandoned`). At most one Standard/Imported Game and one Daily Challenge may be in progress simultaneously.
 _Avoid_: Match, session, run
 
 **Daily Challenge**:
 A deterministic offline Puzzle seeded by a local calendar date (`YYYY-MM-DD`) with Difficulty assigned by day of the week. Past dates are playable for catch-up, future dates are locked, and each date is recorded once upon completion.
 _Avoid_: Daily puzzle, daily mode, event
+
+**Imported Puzzle**:
+A player-provided 81-character Puzzle validated for uniqueness and graded for Difficulty; recorded in Recent History upon completion without affecting Win Streak or per-Difficulty personal bests.
+_Avoid_: Custom puzzle, pasted board, external puzzle
 
 **Difficulty**:
 The skill rating of a Puzzle (`Easy`, `Medium`, `Hard`, or `Expert`), determined by the hardest human solving technique required to complete it without guessing.

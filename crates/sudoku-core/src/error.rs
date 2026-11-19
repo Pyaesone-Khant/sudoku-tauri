@@ -53,6 +53,18 @@ pub enum DomainError {
     #[error("daily challenge for {0} is already completed")]
     DailyAlreadyCompleted(String),
 
+    /// Imported puzzle string did not contain exactly 81 cell tokens.
+    #[error("puzzle string must contain 81 cells (found {0})")]
+    InvalidPuzzleLength(usize),
+
+    /// Imported puzzle string contained an unsupported character.
+    #[error("invalid character '{0}' in puzzle string at cell {1}")]
+    InvalidPuzzleChar(char, usize),
+
+    /// Imported puzzle is unsolvable, contradictory, or has multiple valid solutions.
+    #[error("puzzle does not have a unique valid solution")]
+    NonUniquePuzzle,
+
     /// Failure reported by a persistence adapter implementing `GameRepository`.
     #[error("storage error: {0}")]
     Storage(String),

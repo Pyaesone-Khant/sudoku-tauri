@@ -210,12 +210,13 @@ impl Difficulty {
     pub const ALL: [Self; 4] = [Self::Easy, Self::Medium, Self::Hard, Self::Expert];
 }
 
-/// Distinguishes a Standard Game from a date-seeded Daily Challenge.
+/// Distinguishes a Standard Game, a date-seeded Daily Challenge, or an Imported Puzzle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", content = "date")]
 pub enum GameKind {
     Standard,
     Daily(DailyDate),
+    Imported,
 }
 
 /// Lifecycle state of a Game.
@@ -252,6 +253,17 @@ impl Puzzle {
     /// Counts the number of pre-filled Givens in this Puzzle.
     pub fn given_count(&self) -> usize {
         self.givens.iter().filter(|cell| cell.is_some()).count()
+    }
+
+    /// Formats the Puzzle's Givens as a standard 81-character string (`1-9` and `0` for blanks).
+    pub fn to_81_string(&self) -> String {
+        self.givens
+            .iter()
+            .map(|cell| match cell {
+                Some(d) => char::from(b'0' + d.get()),
+                None => '0',
+            })
+            .collect()
     }
 }
 

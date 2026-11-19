@@ -4,6 +4,7 @@ use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
+use crate::error::DomainError;
 use crate::model::{CellIndex, DailyDate, Difficulty, Digit, Puzzle};
 use crate::solver::exact::{generate_complete_grid, solve_unique, SolutionCount};
 use crate::solver::human::grade_puzzle;
@@ -86,6 +87,39 @@ pub fn generate_daily_puzzle(date: DailyDate) -> Puzzle {
     let difficulty = date.daily_difficulty();
     let mut rng = ChaCha8Rng::seed_from_u64(daily_seed(date));
     generate_standard_puzzle(difficulty, &mut rng)
+}
+
+/// Parses an 81-character Sudoku string (`1-9` for Givens, `0`, `.`, or `_` for blanks;
+/// whitespace ignored), verifies it has a unique valid solution, and grades its Difficulty.
+pub fn parse_imported_puzzle(raw: &str) -> Result<Puzzle, DomainError> {
+    let tokens: Vec<char> = raw.chars().filter(|c| !c.is_whitespace()).collect();
+    if tokens.len() != CellIndex::BOARD_SIZE {
+        return Err(DomainError::InvalidPuzzleLength(tokens.len()));
+    }
+
+    let mut givens = Vec::with_capacity(CellIndex::BOARD_SIZE);
+    for (idx, ch) in tokens.into_iter().enumerate() {
+        match ch {
+            '0' | '.' | '_' => givens.push(None),
+            '1'..='9' => {
+                let digit = Digit::new(ch as u8 - b'0')?;
+                givens.push(Some(digit));
+            }
+            other => return Err(DomainError::InvalidPuzzleChar(other, idx)),
+        }
+    }
+
+    let SolutionCount::Unique(solution) = solve_unique(&givens) else {
+        return Err(DomainError::NonUniquePuzzle);
+    };
+
+    let difficulty = grade_puzzle(&givens).unwrap_or(Difficulty::Expert);
+
+    Ok(Puzzle {
+        givens,
+        solution,
+        difficulty,
+    })
 }
 
 const fn difficulty_rank(d: Difficulty) -> u8 {
@@ -185,5 +219,54 @@ mod tests {
         let d1 = DailyDate::new(2026, 11, 18).unwrap();
         let d2 = DailyDate::new(2026, 11, 19).unwrap();
         assert_ne!(generate_daily_puzzle(d1), generate_daily_puzzle(d2));
+    }
+
+    #[test]
+    fn imported_puzzle_parses_dots_zeroes_and_whitespace_and_roundtrips() {
+        let raw = "\
+            53..7....
+            6..195...
+            .98....6.
+            8...6...3
+            4..8.3..1
+            7...2...6
+            .6....28.
+            ...419..5
+            ....8..79
+        ";
+        let puzzle = parse_imported_puzzle(raw).unwrap();
+        assert_eq!(puzzle.difficulty, Difficulty::Easy);
+        assert_eq!(puzzle.to_81_string().len(), 81);
+        let reparsed = parse_imported_puzzle(&puzzle.to_81_string()).unwrap();
+        assert_eq!(puzzle, reparsed);
+    }
+
+    #[test]
+    fn imported_puzzle_rejects_invalid_inputs_and_non_unique_boards() {
+        assert!(matches!(
+            parse_imported_puzzle("123"),
+            Err(DomainError::InvalidPuzzleLength(3))
+        ));
+
+        let mut bad_char = "0".repeat(80);
+        bad_char.push('x');
+        assert!(matches!(
+            parse_imported_puzzle(&bad_char),
+            Err(DomainError::InvalidPuzzleChar('x', 80))
+        ));
+
+        // All empty -> multiple solutions.
+        assert!(matches!(
+            parse_imported_puzzle(&".".repeat(81)),
+            Err(DomainError::NonUniquePuzzle)
+        ));
+
+        // Direct row conflict -> contradictory (0 solutions).
+        let mut conflict = "0".repeat(81);
+        conflict.replace_range(0..2, "55");
+        assert!(matches!(
+            parse_imported_puzzle(&conflict),
+            Err(DomainError::NonUniquePuzzle)
+        ));
     }
 }

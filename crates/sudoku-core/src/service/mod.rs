@@ -345,7 +345,7 @@ impl<R: GameRepository, C: Clock> SudokuApp<R, C> {
             if matches!(g.status(), GameStatus::Active | GameStatus::Paused) {
                 match g.kind() {
                     GameKind::Daily(d) => Some(d),
-                    GameKind::Standard => None,
+                    GameKind::Standard | GameKind::Imported => None,
                 }
             } else {
                 None

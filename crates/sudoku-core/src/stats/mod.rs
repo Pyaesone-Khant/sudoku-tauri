@@ -119,7 +119,7 @@ pub fn compute_daily_streaks(records: &[CompletedGameRecord], today: DailyDate) 
         .iter()
         .filter_map(|r| match r.kind {
             GameKind::Daily(date) => Some(date),
-            GameKind::Standard => None,
+            GameKind::Standard | GameKind::Imported => None,
         })
         .collect();
 
@@ -176,7 +176,7 @@ pub fn build_stats_summary(
         .map(|(idx, difficulty)| {
             let matching: Vec<&CompletedGameRecord> = completed_games
                 .iter()
-                .filter(|r| r.difficulty == difficulty)
+                .filter(|r| r.difficulty == difficulty && !matches!(r.kind, GameKind::Imported))
                 .collect();
             #[allow(clippy::cast_possible_truncation)]
             let games_completed = matching.len() as u32;
@@ -241,7 +241,7 @@ pub fn build_daily_calendar_month(
         .iter()
         .filter_map(|r| match r.kind {
             GameKind::Daily(d) => Some((d, r)),
-            GameKind::Standard => None,
+            GameKind::Standard | GameKind::Imported => None,
         })
         .collect();
 
