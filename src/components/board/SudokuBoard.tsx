@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Play } from 'lucide-react';
 import { useGame } from '../../context/GameProvider';
+import { CTA_PRIMARY } from '../ui/cta';
 import { BoardCell } from './BoardCell';
 
 /**
@@ -85,7 +86,7 @@ export function SudokuBoard() {
           <button
             type="button"
             onClick={() => void actions.resumeGame()}
-            className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-[var(--cta-primary-bg)] px-4 py-2 text-[13px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)]"
+            className={`mt-1 px-5 ${CTA_PRIMARY}`}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             Resume

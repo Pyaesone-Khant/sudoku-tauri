@@ -58,7 +58,7 @@ export function ControlBar() {
         </button>
       </div>
 
-      {/* Row 2: Prominent 2-up solving-power pills */}
+      {/* Row 2: Prominent 2-up solving-power pills (matching uniform h-10 CTA height) */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -66,7 +66,7 @@ export function ControlBar() {
           aria-pressed={notesMode}
           onClick={actions.toggleNotesMode}
           title="Toggle Notes (N)"
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
             notesMode
               ? 'border-[var(--accent)] bg-[var(--cta-tonal-bg)] text-[var(--cta-tonal-ink)]'
               : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
@@ -81,7 +81,7 @@ export function ControlBar() {
           disabled={disabledMove}
           onClick={() => void actions.requestHint()}
           title="Smart Hint (H)"
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--hint-pill-bg)] py-2 text-[12px] font-medium text-[var(--hint-pill-ink)] transition-colors hover:bg-[var(--hint-pill-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[var(--hint-pill-bg)] text-[13px] font-medium text-[var(--hint-pill-ink)] transition-colors hover:bg-[var(--hint-pill-hover)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Lightbulb className="h-3.5 w-3.5" />
           Hint

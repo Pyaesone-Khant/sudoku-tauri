@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ModalHeader, ModalShell } from '../ui/ModalShell';
 
 interface ShortcutsDialogProps {
   open: boolean;
@@ -26,38 +26,15 @@ const ACTION_SHORTCUTS = [
  * macOS Keyboard Shortcuts reference sheet (`⌘/`).
  */
 export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
-  if (!open) {
-    return null;
-  }
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Keyboard Shortcuts"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-xs"
-    >
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
-            Keyboard Shortcuts
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <ModalShell open={open} ariaLabel="Keyboard Shortcuts" maxWidthClass="max-w-md">
+      <ModalHeader title="Keyboard Shortcuts" onClose={onClose} />
 
-        <div className="mt-4 space-y-4">
-          <ShortcutGroup title="Board & Entry" items={NAVIGATION_SHORTCUTS} />
-          <ShortcutGroup title="Tools & Navigation" items={ACTION_SHORTCUTS} />
-        </div>
+      <div className="mt-4 space-y-4">
+        <ShortcutGroup title="Board & Entry" items={NAVIGATION_SHORTCUTS} />
+        <ShortcutGroup title="Tools & Navigation" items={ACTION_SHORTCUTS} />
       </div>
-    </div>
+    </ModalShell>
   );
 }
 

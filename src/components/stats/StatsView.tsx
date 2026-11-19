@@ -59,12 +59,12 @@ export function StatsView() {
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[740px] flex-1 flex-col gap-4 px-5 py-5">
+    <section className="mx-auto flex w-full max-w-[740px] flex-1 flex-col gap-4 px-6 py-6">
       {/* Top Streak Strip: Win Streak vs Daily Streak */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3 shadow-xs">
+        <div className="flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--cta-tonal-bg)] text-[var(--cta-tonal-ink)]">
               <Trophy className="h-4 w-4" />
             </span>
             <div>
@@ -82,9 +82,9 @@ export function StatsView() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3 shadow-xs">
+        <div className="flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3.5 shadow-xs">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--cell-hint)] text-[var(--ink-gold)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--hint-pill-bg)] text-[var(--hint-pill-ink)]">
               <Flame className="h-4 w-4" />
             </span>
             <div>
@@ -103,9 +103,9 @@ export function StatsView() {
         </div>
       </div>
 
-      {/* Per-Difficulty Segmented Panel */}
+      {/* Per-Difficulty Segmented Panel (borderless typographic metrics matching PlayView) */}
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
           <h1 className="text-[14px] font-semibold text-[var(--ink-primary)]">
             Performance by Difficulty
           </h1>
@@ -136,7 +136,7 @@ export function StatsView() {
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">
+        <div className="mt-3.5 grid grid-cols-3 gap-y-3 sm:grid-cols-6 sm:divide-x sm:divide-[var(--border-hairline)]">
           <MetricCell label="Completed" value={String(activeDiffStats.games_completed)} />
           <MetricCell label="Flawless Solves" value={String(activeDiffStats.flawless_solves)} />
           <MetricCell
@@ -235,11 +235,11 @@ export function StatsView() {
 
 function MetricCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-[var(--surface-canvas)] px-3 py-2.5">
-      <div className="text-[11px] text-[var(--ink-secondary)]">{label}</div>
-      <div className="tabular-nums mt-1 text-[16px] font-semibold text-[var(--ink-primary)]">
+    <div className="px-2 text-center">
+      <div className="tabular-nums text-[17px] font-semibold leading-tight text-[var(--ink-primary)]">
         {value}
       </div>
+      <div className="mt-1 text-[11px] text-[var(--ink-secondary)]">{label}</div>
     </div>
   );
 }

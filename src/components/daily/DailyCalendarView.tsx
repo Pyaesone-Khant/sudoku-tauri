@@ -8,6 +8,7 @@ import {
   type DailyCalendarMonth,
 } from '../../api/types';
 import { useGame } from '../../context/GameProvider';
+import { CTA_PRIMARY } from '../ui/cta';
 
 const WEEKDAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const MONTH_NAMES = [
@@ -110,8 +111,8 @@ export function DailyCalendarView() {
   const monthLabel = `${MONTH_NAMES[cursor.month - 1] ?? ''} ${cursor.year}`;
 
   return (
-    <section className="flex w-full flex-1 items-center justify-center px-6 py-5">
-      <div className="flex items-start justify-center gap-6">
+    <section className="flex w-full flex-1 items-center justify-center px-6 py-6">
+      <div className="flex items-start justify-center gap-7">
         {/* Monthly Calendar Grid */}
         <div className="w-[410px] shrink-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">
           <div className="mb-3 flex items-center justify-between">
@@ -220,35 +221,39 @@ export function DailyCalendarView() {
         </div>
 
         {/* Right Column: Daily Streak + Selected Day Summary */}
-        <aside className="flex w-[256px] shrink-0 flex-col gap-3.5">
-          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">
-            <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--ink-secondary)]">
-              <Flame className="h-4 w-4 text-[var(--ink-gold)]" />
-              Daily Streak
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-3">
+        <aside className="flex w-[252px] shrink-0 flex-col gap-3.5">
+          <div className="flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3.5 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--hint-pill-bg)] text-[var(--hint-pill-ink)]">
+                <Flame className="h-4 w-4" />
+              </span>
               <div>
-                <div className="tabular-nums text-[24px] font-bold leading-tight text-[var(--ink-primary)]">
-                  {calendar?.daily_streak_current ?? 0}
+                <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                  Daily Streak
                 </div>
-                <div className="text-[11px] text-[var(--ink-secondary)]">Current</div>
+                <div className="text-[11px] text-[var(--ink-muted)]">Consecutive days</div>
               </div>
-              <div>
-                <div className="tabular-nums text-[24px] font-bold leading-tight text-[var(--ink-primary)]">
-                  {calendar?.daily_streak_best ?? 0}
-                </div>
-                <div className="text-[11px] text-[var(--ink-secondary)]">Best</div>
+            </div>
+            <div className="text-right">
+              <div className="tabular-nums text-[20px] font-bold leading-tight text-[var(--ink-primary)]">
+                {calendar?.daily_streak_current ?? 0}
+              </div>
+              <div className="tabular-nums text-[11px] text-[var(--ink-secondary)]">
+                Best {calendar?.daily_streak_best ?? 0}
               </div>
             </div>
           </div>
 
           {selectedDay ? (
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">
-              <div className="text-[15px] font-semibold text-[var(--ink-primary)]">
+              <div className="text-[16px] font-semibold tracking-tight text-[var(--ink-primary)]">
                 {formatDisplayDate(selectedDay.date)}
               </div>
               <div className="mt-0.5 text-[12px] text-[var(--ink-secondary)]">
-                Difficulty: <span className="font-medium text-[var(--ink-primary)]">{selectedDay.difficulty}</span>
+                Difficulty:{' '}
+                <span className="font-medium text-[var(--ink-primary)]">
+                  {selectedDay.difficulty}
+                </span>
               </div>
 
               {selectedDay.state.status === 'Completed' ? (
@@ -280,7 +285,7 @@ export function DailyCalendarView() {
                   </div>
                 </div>
               ) : selectedDay.state.status === 'FutureLocked' ? (
-                <div className="mt-4 rounded-lg bg-[var(--surface-canvas)] px-3 py-2.5 text-[12px] text-[var(--ink-secondary)]">
+                <div className="mt-4 rounded-xl bg-[var(--surface-canvas)] px-3 py-2.5 text-[12px] text-[var(--ink-secondary)]">
                   Unlocks on {formatDisplayDate(selectedDay.date)}.
                 </div>
               ) : (
@@ -289,7 +294,7 @@ export function DailyCalendarView() {
                     type="button"
                     disabled={meta.isBusy}
                     onClick={() => void actions.openDailyChallenge(formatIsoDate(selectedDay.date))}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--cta-primary-bg)] px-3.5 py-2 text-[13px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)] disabled:opacity-50"
+                    className={`w-full ${CTA_PRIMARY}`}
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     {selectedDay.state.status === 'InProgress'
@@ -297,7 +302,8 @@ export function DailyCalendarView() {
                       : 'Play Daily Challenge'}
                   </button>
                   <p className="mt-2 text-[11px] leading-snug text-[var(--ink-secondary)]">
-                    Your active Standard Game slot stays safely paused while playing a Daily Challenge.
+                    Your active Standard Game slot stays safely paused while playing a Daily
+                    Challenge.
                   </p>
                 </div>
               )}

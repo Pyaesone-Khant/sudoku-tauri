@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { CTA_GHOST, CTA_PRIMARY } from '../ui/cta';
+import { ModalHeader, ModalShell } from '../ui/ModalShell';
 
 interface ImportPuzzleDialogProps {
   open: boolean;
@@ -22,10 +23,6 @@ export function ImportPuzzleDialog({
   const [raw, setRaw] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
-  if (!open) {
-    return null;
-  }
-
   const tokenCount = raw.replace(/\s+/g, '').length;
 
   const handleSubmit = async (event: FormEvent) => {
@@ -40,27 +37,9 @@ export function ImportPuzzleDialog({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Import Puzzle"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-xs"
-    >
-      <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className="w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5 shadow-xl"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">Import Puzzle</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <ModalShell open={open} ariaLabel="Import Puzzle" maxWidthClass="max-w-md">
+      <form onSubmit={(e) => void handleSubmit(e)}>
+        <ModalHeader title="Import Puzzle" onClose={onClose} />
 
         <p className="mt-1.5 text-[12px] text-[var(--ink-secondary)]">
           Paste 81 cells using <code className="font-mono">1–9</code> for Givens and{' '}
@@ -70,7 +49,7 @@ export function ImportPuzzleDialog({
         </p>
 
         {hasInProgressStandard ? (
-          <p className="mt-2.5 rounded-lg bg-[var(--cell-mistake-bg)] px-3 py-2 text-[12px] text-[var(--ink-mistake)]">
+          <p className="mt-2.5 rounded-xl bg-[var(--cell-mistake-bg)] px-3 py-2 text-[12px] text-[var(--ink-mistake)]">
             Importing replaces your current in-progress game in the Standard slot.
           </p>
         ) : null}
@@ -84,7 +63,7 @@ export function ImportPuzzleDialog({
             }}
             rows={4}
             autoFocus
-            placeholder="530070000600195000098000060..."
+            placeholder="530070000600195000098000060800060003400803001700020006060000280000419005000080079"
             aria-label="81-character Puzzle string"
             className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3 font-mono text-[12px] leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none"
           />
@@ -98,23 +77,15 @@ export function ImportPuzzleDialog({
           </div>
         </div>
 
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
-          >
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={onClose} className={CTA_GHOST}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={isBusy || tokenCount === 0}
-            className="rounded-lg bg-[var(--cta-primary-bg)] px-4 py-1.5 text-[12px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)] disabled:opacity-50"
-          >
+          <button type="submit" disabled={isBusy || tokenCount === 0} className={CTA_PRIMARY}>
             Validate &amp; Play
           </button>
         </div>
       </form>
-    </div>
+    </ModalShell>
   );
 }

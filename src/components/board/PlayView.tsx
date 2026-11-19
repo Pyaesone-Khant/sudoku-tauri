@@ -9,6 +9,7 @@ import {
 } from '../../api/types';
 import { useGame } from '../../context/GameProvider';
 import { useKeyboardControls } from '../../hooks/useKeyboardControls';
+import { CTA_GHOST, CTA_PRIMARY, CTA_SECONDARY, CTA_TONAL } from '../ui/cta';
 import { ControlBar } from './ControlBar';
 import { HintBanner } from './HintBanner';
 import { NumberPad } from './NumberPad';
@@ -68,7 +69,7 @@ export function PlayView() {
               type="button"
               disabled={meta.isBusy}
               onClick={() => void actions.openDailyChallenge(todayIso)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--cta-primary-bg)] px-4 py-2.5 text-[13px] font-medium text-[var(--cta-primary-ink)] transition-colors hover:bg-[var(--cta-primary-hover)] disabled:opacity-50"
+              className={`w-full ${CTA_PRIMARY}`}
             >
               <Calendar className="h-4 w-4" />
               Play Today&apos;s Daily Challenge
@@ -79,7 +80,7 @@ export function PlayView() {
             type="button"
             disabled={meta.isBusy}
             onClick={() => actions.openModal('import')}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:opacity-50"
+            className={`w-full ${CTA_SECONDARY}`}
           >
             <FileInput className="h-3.5 w-3.5" />
             Import 81-Char Puzzle
@@ -227,12 +228,12 @@ export function PlayView() {
           {/* Zone 3: Hero tactile keycap Number Pad */}
           <NumberPad />
 
-          {/* Zone 4: Calm session footer */}
+          {/* Zone 4: Calm session footer (uniform h-10 CTA height) */}
           <div className="flex items-center gap-2 pt-0.5">
             <button
               type="button"
               onClick={() => actions.openModal('newGame')}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--cta-tonal-bg)] py-2 text-[12px] font-medium text-[var(--cta-tonal-ink)] transition-colors hover:bg-[var(--cta-tonal-hover)]"
+              className={`flex-1 ${CTA_TONAL}`}
             >
               <Plus className="h-3.5 w-3.5" />
               New Game
@@ -242,7 +243,7 @@ export function PlayView() {
               type="button"
               disabled={meta.isBusy}
               onClick={() => actions.openModal('import')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-transparent px-3 py-2 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-40"
+              className={CTA_GHOST}
             >
               <FileInput className="h-3.5 w-3.5" />
               Import
