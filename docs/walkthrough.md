@@ -1,8 +1,8 @@
-# Offline macOS Sudoku App — Walkthrough (v1.1.0)
+# Offline macOS Sudoku App — Walkthrough (v1.2.0)
 
 Built and verified the offline macOS Sudoku desktop app in **Tauri v2**, structured around a pure Rust domain engine (`sudoku-core`), a thin macOS Tauri host (`src-tauri`), and a minimal React 19 + TypeScript + Tailwind CSS v4 frontend.
 
-> **Bundle Size Result:** The compiled **v1.1.0** release macOS bundle (`target/release/bundle/macos/Sudoku.app`) weighs **`3.44 MiB`** — well under our 6–10 MB target, thanks to macOS's built-in WebView, zero bundled fonts/audio, LTO + symbol stripping, and an ~88 KB gzipped React UI.
+> **Bundle Size Result:** The compiled **v1.2.0** release macOS bundle (`target/release/bundle/macos/Sudoku.app`) weighs **`3.45 MiB`** — well under our 6–10 MB target, thanks to macOS's built-in WebView, zero bundled fonts/audio, LTO + symbol stripping, and a ~90 KB gzipped React UI.
 
 ---
 
@@ -15,11 +15,11 @@ Completely Tauri-agnostic, zero `.unwrap()` in production paths (`#![cfg_attr(no
 - **Exact Solver, Human-Technique Grader, Import Parser & Smart Hint** (`solver/exact.rs`, `solver/human.rs`, `generator/mod.rs`):
   - Bitmask MRV uniqueness verifier guaranteeing every Puzzle has **exactly 1 valid solution**.
   - Ordered human technique ladder (`NakedSingle`, `HiddenSingle` → `LockedCandidates`, `NakedPair`, `HiddenPair` → `NakedTriple`, `HiddenTriple`, `XWing` → `XYWing`, `Swordfish`, `ForcingChain`).
-  - **Smart Hint** inspects the board for any existing **Mistake** first before deducing the next logical placement with explanation and supporting cell highlights.
+  - **Smart Hint** inspects the board for any existing **Mistake** first before deducing the next logical placement with explanation, supporting cell highlights, and candidate-level `focus_candidates` / `eliminate_candidates` (`CandidateHighlight`).
   - Deterministic offline **Daily Challenge** generator seeded via version-stable FNV-1a + `SplitMix64` into `ChaCha8Rng`.
   - `parse_imported_puzzle` validates any 81-char string (`1–9` + `0`/`.`/`_`), verifies uniqueness, and assigns **Difficulty**.
 - **Game State Machine, Stats & Clean Architecture Ports** (`game/mod.rs`, `stats/mod.rs`, `ports/mod.rs`, `service/mod.rs`):
-  - Enforces permanent **Mistakes** across Erase/Overwrite/Undo, single-award **Earned Score** cells (never on Hint fills), **Notes** peer auto-clear with Undo restoration, and max **1 active Standard/Imported Game + 1 active Daily Challenge** simultaneously.
+  - Enforces permanent **Mistakes** across Erase/Overwrite/Undo, single-award **Earned Score** cells (never on Hint fills), **Notes** peer auto-clear with Undo restoration, atomic **Auto-Fill Notes** (`auto_fill_notes`) and multi-cell **Batch Notes** (`toggle_notes_batch`), and max **1 active Standard/Imported Game + 1 active Daily Challenge** simultaneously.
   - `PuzzleSource` port (`OnDemandPuzzleSource` default) for zero-latency background puzzle pre-generation.
   - `import_puzzle` and `restart_current_game` (Standard restarts record abandonment + reset **Win Streak**; Daily/Imported restarts reset cleanly; Imported completions appear in **Recent History** without affecting **Win Streak** or per-Difficulty personal bests).
 
@@ -27,12 +27,12 @@ Completely Tauri-agnostic, zero `.unwrap()` in production paths (`#![cfg_attr(no
 - `src-tauri/src/adapters/mod.rs`: Crash-safe `AtomicJsonRepository` (write → `sync_all` → atomic rename in macOS Application Support) + `SystemClock`.
 - `src-tauri/src/adapters/pregen.rs`: `BackgroundPuzzleCache` keeping 1 pre-generated Puzzle per Difficulty warmed in a background thread.
 - `src-tauri/src/adapters/window_state.rs`: Dependency-free atomic `WindowBounds` persistence with `available_monitors()` overlap validation so disconnected displays never trap the window off-screen.
-- `src-tauri/src/menu.rs`: Native macOS menu bar (`Sudoku`, `Game`, `Edit` for native clipboard paste, `Move`, `View`, `Window`) with accelerators (`⌘N`, `⌘I`, `⌘D`, `⌘1–3`, `⌘/`).
-- `src-tauri/src/commands/mod.rs` & `src-tauri/src/lib.rs`: 19 thin `#[tauri::command]` handlers + macOS `WindowEvent::Focused(false)` auto-pause listener emitting `game-auto-paused`.
+- `src-tauri/src/menu.rs`: Native macOS menu bar (`Sudoku`, `Game`, `Edit` for native clipboard paste, `Move` including `Auto-Fill Notes`, `View`, `Window`) with accelerators (`⌘N`, `⌘I`, `⌘D`, `⌘1–3`, `⌘/`).
+- `src-tauri/src/commands/mod.rs` & `src-tauri/src/lib.rs`: 21 thin `#[tauri::command]` handlers + macOS `WindowEvent::Focused(false)` auto-pause listener emitting `game-auto-paused`.
 
 ### 3. Refined macOS-Native Frontend (`src/`)
-- **Design System & Zero-Asset Audio** (`src/index.css`, `src/context/PreferencesProvider.tsx`, `src/audio/soundEngine.ts`): Semantic Light/Dark/System tokens, SF Pro `tabular-nums`, synthesized Web Audio cues (entry, note, mistake, hint, digit-complete chime, victory chord).
-- **Play View & Ergonomics** (`src/components/board/*`, `src/components/layout/ShortcutsDialog.tsx`, `src/hooks/useKeyboardControls.ts`): Full keyboard (`Arrows`/`WASD`, `1–9`, `N` or `Shift+1–9`, `⌫`, `⌘Z`/`⌘⇧Z`, `H`, `P`, `⌘/`) + mouse play + `Shift+Click` quick Notes, frosted Pause veil hiding digits, dual-slot switcher, micro-confetti + diagonal shimmer on 9-of-9 digit completion, staggered shimmer wave across completed rows/columns/3×3 boxes, dual-arc canvas confetti on Puzzle completion, 81-char Puzzle import & copy, Restart confirmation, and **Copy Result**.
+- **Design System & Zero-Asset Audio** (`src/theme/theme.ts`, `src/index.css`, `src/context/PreferencesProvider.tsx`, `src/audio/soundEngine.ts`): Centralized Light/Dark/System semantic CSS tokens (including candidate Hint focus/elimination tokens), shared `ModalShell` + uniform `h-10` CTAs, SF Pro `tabular-nums`, synthesized Web Audio cues (entry, note, mistake, hint, digit-complete chime, victory chord).
+- **Play View & Solving Ergonomics** (`src/components/board/*`, `src/components/layout/ShortcutsDialog.tsx`, `src/hooks/useKeyboardControls.ts`): Full keyboard (`Arrows`/`WASD`, `1–9`, `N`, `⇧N` Auto-Notes, `Shift+1–9`, `⌫`, `⌘Z`/`⌘⇧Z`, `H`, `P`, `⌘/`) + mouse play + `⌘/⇧+Click` or click-drag multi-cell selection for batch Notes, Auto-Notes action, candidate-level Hint focus & strikethrough elimination pills, frosted Pause veil hiding digits, dual-slot switcher, micro-confetti + diagonal shimmer on 9-of-9 digit completion, staggered shimmer wave across completed rows/columns/3×3 boxes, dual-arc canvas confetti on Puzzle completion, 81-char Puzzle import & copy, Restart confirmation, and **Copy Result**.
 - **Daily Challenge Calendar & Stats** (`src/components/daily/DailyCalendarView.tsx`, `src/components/stats/StatsView.tsx`): Monthly calendar with catch-up play and **Daily Streak**; per-Difficulty tabs with **Win Streak**, **Daily Streak**, personal bests, and **Recent History**.
 
 ---
@@ -43,11 +43,11 @@ Completely Tauri-agnostic, zero `.unwrap()` in production paths (`#![cfg_attr(no
 | :--- | :--- | :--- |
 | Rust formatting | `cargo fmt --all -- --check` | Passed |
 | Rust lints (pedantic, zero warnings) | `cargo clippy --workspace --all-targets --offline -- -D warnings` | Passed |
-| Rust unit + property + integration tests | `cargo test --workspace --offline` | **56 / 56 passed** |
+| Rust unit + property + integration tests | `cargo test --workspace --offline` | **61 / 61 passed** |
 | TypeScript strict typecheck | `pnpm typecheck` | Passed |
-| Frontend component tests | `pnpm test` | **11 / 11 passed** |
-| Production frontend build | `pnpm build` | Passed (`88.10 kB` gzip JS, `5.89 kB` gzip CSS) |
-| Release macOS `.app` bundle | `pnpm tauri build --bundles app -- --offline` | Passed — **`3.44 MiB`** (`Sudoku.app` v1.1.0) |
+| Frontend component tests | `pnpm test` | **16 / 16 passed** |
+| Production frontend build | `pnpm build` | Passed (`90.27 kB` gzip JS, `5.91 kB` gzip CSS) |
+| Release macOS `.app` bundle | `pnpm tauri build --bundles app -- --offline` | Passed — **`3.45 MiB`** (`Sudoku.app` v1.2.0) |
 
 ---
 
