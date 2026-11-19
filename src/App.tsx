@@ -17,23 +17,25 @@ function AppShell() {
     <div className="flex h-full flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
       <TitleBar />
 
-      {state.errorMessage ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--cell-mistake-bg)] px-4 py-2 text-[12px] text-[var(--ink-mistake)]"
-        >
-          <span>{state.errorMessage}</span>
-          <button
-            type="button"
-            onClick={actions.clearError}
-            className="font-medium underline hover:opacity-80"
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
+      <main className="relative flex flex-1 flex-col overflow-y-auto">
+        {state.errorMessage ? (
+          <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-5">
+            <div
+              role="alert"
+              className="pointer-events-auto flex w-full max-w-[730px] items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--cell-mistake-bg)] px-4 py-2 text-[12px] text-[var(--ink-mistake)] shadow-md"
+            >
+              <span>{state.errorMessage}</span>
+              <button
+                type="button"
+                onClick={actions.clearError}
+                className="font-medium underline hover:opacity-80"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        ) : null}
 
-      <main className="flex flex-1 flex-col overflow-y-auto">
         {state.activeTab === 'play' ? (
           <PlayView />
         ) : state.activeTab === 'daily' ? (

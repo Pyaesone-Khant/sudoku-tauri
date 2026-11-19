@@ -104,13 +104,16 @@ export function DailyCalendarView() {
   }, [calendar, selectedDayNum]);
 
   const leadingBlanks = firstWeekdayOffset(cursor.year, cursor.month);
+  const trailingBlanks = calendar
+    ? Math.max(0, 42 - (leadingBlanks + calendar.days.length))
+    : 0;
   const monthLabel = `${MONTH_NAMES[cursor.month - 1] ?? ''} ${cursor.year}`;
 
   return (
-    <section className="mx-auto flex w-full max-w-[780px] flex-1 flex-col justify-center gap-4 px-5 py-5">
-      <div className="flex flex-wrap items-start justify-center gap-6">
+    <section className="flex w-full flex-1 items-center justify-center px-6 py-5">
+      <div className="flex items-start justify-center gap-6">
         {/* Monthly Calendar Grid */}
-        <div className="w-full max-w-[420px] rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">
+        <div className="w-[410px] shrink-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">
           <div className="mb-3 flex items-center justify-between">
             <h1 className="text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
               {monthLabel}
@@ -144,15 +147,15 @@ export function DailyCalendarView() {
             ))}
           </div>
 
-          {loading || !calendar ? (
-            <div className="flex h-56 items-center justify-center text-[12px] text-[var(--ink-secondary)]">
-              Loading calendar…
-            </div>
-          ) : (
-            <div className="grid grid-cols-7 gap-1.5" role="grid" aria-label="Daily Challenge Calendar">
-              {Array.from({ length: leadingBlanks }).map((_, i) => (
-                <div key={`blank-${i}`} />
-              ))}
+              {loading || !calendar ? (
+                <div className="flex h-[324px] items-center justify-center text-[12px] text-[var(--ink-secondary)]">
+                  Loading calendar…
+                </div>
+              ) : (
+                <div className="grid grid-cols-7 gap-1.5" role="grid" aria-label="Daily Challenge Calendar">
+                  {Array.from({ length: leadingBlanks }).map((_, i) => (
+                    <div key={`blank-${i}`} className="aspect-square" />
+                  ))}
 
               {calendar.days.map((entry) => {
                 const isSelected = selectedDay?.date.day === entry.date.day;
@@ -208,12 +211,16 @@ export function DailyCalendarView() {
                   </button>
                 );
               })}
+
+              {Array.from({ length: trailingBlanks }).map((_, i) => (
+                <div key={`trail-${i}`} className="aspect-square" />
+              ))}
             </div>
           )}
         </div>
 
         {/* Right Column: Daily Streak + Selected Day Summary */}
-        <aside className="flex w-full max-w-[260px] flex-col gap-3.5">
+        <aside className="flex w-[256px] shrink-0 flex-col gap-3.5">
           <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 shadow-xs">
             <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--ink-secondary)]">
               <Flame className="h-4 w-4 text-[var(--ink-gold)]" />

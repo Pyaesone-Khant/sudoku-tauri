@@ -35,7 +35,7 @@ export function SudokuBoard() {
   const hintTargetCell = game.active_hint ? game.active_hint.cell : -1;
 
   return (
-    <div className="relative aspect-square w-[min(460px,calc(100vh-146px))] max-w-full shrink-0 overflow-hidden rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-xs">
+    <div className="relative aspect-square w-[clamp(320px,min(456px,calc(100vh-140px),calc(100vw-324px)),456px)] shrink-0 overflow-hidden rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-xs">
       <div
         role="grid"
         aria-label="Sudoku board"

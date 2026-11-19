@@ -110,23 +110,29 @@ export function PlayView() {
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[820px] flex-1 flex-col justify-center gap-3 px-5 py-4">
-      {game.active_hint ? <HintBanner /> : null}
+    <section className="relative flex w-full flex-1 items-center justify-center px-6 py-6">
+      {game.active_hint ? (
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-6">
+          <div className="pointer-events-auto w-full max-w-[732px]">
+            <HintBanner />
+          </div>
+        </div>
+      ) : null}
 
-      <div className="flex flex-wrap items-start justify-center gap-6">
+      <div className="flex items-center justify-center gap-6">
         <SudokuBoard />
 
-        <aside className="flex w-[246px] shrink-0 flex-col gap-3.5">
+        <aside className="flex w-[252px] shrink-0 flex-col gap-2.5">
           {/* Header & optional dual-slot switcher */}
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-[16px] font-semibold tracking-tight text-[var(--ink-primary)]">
+          <div className="flex min-h-[40px] items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[16px] font-semibold leading-tight tracking-tight text-[var(--ink-primary)]">
                 {game.difficulty}
               </div>
-              <div className="text-[12px] text-[var(--ink-secondary)]">{modeLabel}</div>
+              <div className="truncate text-[12px] text-[var(--ink-secondary)]">{modeLabel}</div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => void handleCopyPuzzle()}
@@ -158,7 +164,7 @@ export function PlayView() {
           </div>
 
           {/* Live Solve Time, Mistakes, and Score */}
-          <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2.5 text-center">
+          <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2 text-center">
             <div className="px-1.5">
               <div className="text-[10px] font-medium text-[var(--ink-secondary)]">Solve Time</div>
               <div className="tabular-nums mt-0.5 text-[14px] font-semibold text-[var(--ink-primary)]">

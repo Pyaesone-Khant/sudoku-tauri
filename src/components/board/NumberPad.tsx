@@ -57,7 +57,7 @@ export function NumberPad() {
             aria-label={`Enter ${digit}${notesMode ? ' as Note' : ''}, ${
               completed ? 'all 9 placed' : `${remaining} remaining`
             }`}
-            className={`relative flex h-12 flex-col items-center justify-center overflow-visible rounded-lg border transition-colors disabled:cursor-not-allowed ${
+            className={`relative flex h-11 flex-col items-center justify-center overflow-visible rounded-lg border transition-colors disabled:cursor-not-allowed ${
               isCelebrating
                 ? 'border-[var(--ink-success)] bg-[var(--cell-hint)] text-[var(--ink-success)] ring-2 ring-[var(--ink-success)]/40'
                 : completed

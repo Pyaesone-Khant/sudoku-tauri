@@ -40,9 +40,9 @@ export function TitleBar() {
   return (
     <header
       data-tauri-drag-region
-      className="relative flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85 px-4 pl-20 backdrop-blur-md"
+      className="relative grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85 px-4 backdrop-blur-md"
     >
-      <div data-tauri-drag-region className="flex items-center gap-2">
+      <div data-tauri-drag-region className="flex items-center pl-16">
         <span className="text-[13px] font-semibold tracking-tight text-[var(--ink-primary)]">
           Sudoku
         </span>
@@ -50,7 +50,7 @@ export function TitleBar() {
 
       <nav
         aria-label="Primary navigation"
-        className="flex items-center rounded-lg bg-[var(--surface-subtle)] p-0.5"
+        className="flex items-center justify-self-center rounded-lg bg-[var(--surface-subtle)] p-0.5"
       >
         {TABS.map((tab) => {
           const active = state.activeTab === tab.id;
@@ -72,7 +72,7 @@ export function TitleBar() {
         })}
       </nav>
 
-      <div ref={popoverRef} className="relative flex items-center gap-1.5">
+      <div ref={popoverRef} className="relative flex items-center justify-self-end gap-1.5">
         <button
           type="button"
           onClick={() => actions.openModal('shortcuts')}

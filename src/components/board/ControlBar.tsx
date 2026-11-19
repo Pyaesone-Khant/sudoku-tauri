@@ -17,7 +17,7 @@ export function ControlBar() {
   const disabledMove = !isActive || meta.isBusy;
 
   const baseBtn =
-    'flex flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2 text-[11px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40';
+    'flex flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-1.5 text-[11px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
     <div className="grid grid-cols-3 gap-2">
@@ -60,7 +60,7 @@ export function ControlBar() {
         aria-pressed={notesMode}
         onClick={actions.toggleNotesMode}
         title="Toggle Notes (N)"
-        className={`flex flex-col items-center justify-center gap-1 rounded-lg border py-2 text-[11px] font-medium transition-colors disabled:opacity-40 ${
+        className={`flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
           notesMode
             ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
