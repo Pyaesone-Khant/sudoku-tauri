@@ -6,6 +6,7 @@ import type {
   DailyCalendarMonth,
   Difficulty,
   HintResponse,
+  MenuActionId,
   StatsSummary,
 } from './types';
 
@@ -15,6 +16,8 @@ import type {
 export interface SudokuClient {
   getAppState(): Promise<AppStateSnapshot>;
   startStandardGame(difficulty: Difficulty): Promise<AppStateSnapshot>;
+  importPuzzle(raw: string): Promise<AppStateSnapshot>;
+  restartGame(): Promise<AppStateSnapshot>;
   openDailyChallenge(isoDate: string): Promise<AppStateSnapshot>;
   switchActiveSlot(slot: ActiveSlot): Promise<AppStateSnapshot>;
   placeDigit(cell: number, digit: number): Promise<AppStateSnapshot>;
@@ -31,6 +34,7 @@ export interface SudokuClient {
   getDailyCalendar(year: number, month: number): Promise<DailyCalendarMonth>;
   getStats(): Promise<StatsSummary>;
   onAutoPaused(callback: (snapshot: AppStateSnapshot) => void): Promise<UnlistenFn>;
+  onMenuAction?: (callback: (action: MenuActionId) => void) => Promise<UnlistenFn>;
 }
 
 /**
@@ -40,6 +44,8 @@ export const tauriSudokuClient: SudokuClient = {
   getAppState: () => invoke<AppStateSnapshot>('get_app_state'),
   startStandardGame: (difficulty) =>
     invoke<AppStateSnapshot>('start_standard_game', { difficulty }),
+  importPuzzle: (raw) => invoke<AppStateSnapshot>('import_puzzle', { raw }),
+  restartGame: () => invoke<AppStateSnapshot>('restart_game'),
   openDailyChallenge: (isoDate) =>
     invoke<AppStateSnapshot>('open_daily_challenge', { date: isoDate }),
   switchActiveSlot: (slot) =>
@@ -63,6 +69,10 @@ export const tauriSudokuClient: SudokuClient = {
   getStats: () => invoke<StatsSummary>('get_stats'),
   onAutoPaused: (callback) =>
     listen<AppStateSnapshot>('game-auto-paused', (event) => {
+      callback(event.payload);
+    }),
+  onMenuAction: (callback) =>
+    listen<MenuActionId>('menu-action', (event) => {
       callback(event.payload);
     }),
 };

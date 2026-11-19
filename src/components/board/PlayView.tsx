@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calendar, Plus } from 'lucide-react';
+import { Calendar, Check, Copy, FileInput, Plus, RotateCcw } from 'lucide-react';
 import {
   DIFFICULTIES,
   formatDisplayDate,
@@ -11,7 +11,6 @@ import { useGame } from '../../context/GameProvider';
 import { useKeyboardControls } from '../../hooks/useKeyboardControls';
 import { ControlBar } from './ControlBar';
 import { HintBanner } from './HintBanner';
-import { NewGameDialog } from './NewGameDialog';
 import { NumberPad } from './NumberPad';
 import { SudokuBoard } from './SudokuBoard';
 import { VictorySummary } from './VictorySummary';
@@ -22,14 +21,9 @@ import { VictorySummary } from './VictorySummary';
 export function PlayView() {
   const { state, actions, meta } = useGame();
   const { appState, game, displaySolveTimeSecs } = state;
-  const [newGameOpen, setNewGameOpen] = useState(false);
+  const [copiedPuzzle, setCopiedPuzzle] = useState(false);
 
-  useKeyboardControls(state.activeTab === 'play' && !newGameOpen);
-
-  const handleStartStandard = async (difficulty: Difficulty) => {
-    setNewGameOpen(false);
-    await actions.startStandardGame(difficulty);
-  };
+  useKeyboardControls(state.activeTab === 'play' && state.activeModal === null);
 
   if (meta.isLoading) {
     return (
@@ -52,7 +46,7 @@ export function PlayView() {
         </p>
 
         <div className="mt-6 grid w-full grid-cols-2 gap-2.5">
-          {DIFFICULTIES.map((difficulty) => (
+          {DIFFICULTIES.map((difficulty: Difficulty) => (
             <button
               key={difficulty}
               type="button"
@@ -68,17 +62,29 @@ export function PlayView() {
           ))}
         </div>
 
-        {todayIso ? (
+        <div className="mt-4 flex w-full flex-col gap-2">
+          {todayIso ? (
+            <button
+              type="button"
+              disabled={meta.isBusy}
+              onClick={() => void actions.openDailyChallenge(todayIso)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            >
+              <Calendar className="h-4 w-4" />
+              Play Today&apos;s Daily Challenge
+            </button>
+          ) : null}
+
           <button
             type="button"
             disabled={meta.isBusy}
-            onClick={() => void actions.openDailyChallenge(todayIso)}
-            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            onClick={() => actions.openModal('import')}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:opacity-50"
           >
-            <Calendar className="h-4 w-4" />
-            Play Today&apos;s Daily Challenge
+            <FileInput className="h-3.5 w-3.5" />
+            Import 81-Char Puzzle
           </button>
-        ) : null}
+        </div>
       </section>
     );
   }
@@ -89,7 +95,19 @@ export function PlayView() {
   const modeLabel =
     game.kind.type === 'Daily'
       ? `Daily · ${formatDisplayDate(game.kind.date)}`
-      : 'Standard Game';
+      : game.kind.type === 'Imported'
+        ? 'Imported Puzzle'
+        : 'Standard Game';
+
+  const handleCopyPuzzle = async () => {
+    try {
+      await navigator.clipboard.writeText(game.puzzle_string);
+      setCopiedPuzzle(true);
+      window.setTimeout(() => setCopiedPuzzle(false), 1800);
+    } catch {
+      // Clipboard unavailable in restricted contexts.
+    }
+  };
 
   return (
     <section className="mx-auto flex w-full max-w-[820px] flex-1 flex-col justify-center gap-3 px-5 py-4">
@@ -108,19 +126,35 @@ export function PlayView() {
               <div className="text-[12px] text-[var(--ink-secondary)]">{modeLabel}</div>
             </div>
 
-            {hasBothSlots ? (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() =>
-                  void actions.switchActiveSlot(
-                    appState?.active_slot === 'Standard' ? 'Daily' : 'Standard',
-                  )
-                }
-                className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]/50"
+                onClick={() => void handleCopyPuzzle()}
+                title="Copy 81-character Puzzle string"
+                aria-label="Copy Puzzle string"
+                className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
               >
-                {appState?.active_slot === 'Standard' ? 'Resume Daily' : 'Resume Standard'}
+                {copiedPuzzle ? (
+                  <Check className="h-3.5 w-3.5 text-[var(--ink-success)]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
               </button>
-            ) : null}
+
+              {hasBothSlots ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void actions.switchActiveSlot(
+                      appState?.active_slot === 'Standard' ? 'Daily' : 'Standard',
+                    )
+                  }
+                  className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]/50"
+                >
+                  {appState?.active_slot === 'Standard' ? 'Resume Daily' : 'Resume Standard'}
+                </button>
+              ) : null}
+            </div>
           </div>
 
           {/* Live Solve Time, Mistakes, and Score */}
@@ -152,28 +186,43 @@ export function PlayView() {
           <ControlBar />
           <NumberPad />
 
-          <button
-            type="button"
-            onClick={() => setNewGameOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Standard Game
-          </button>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => actions.openModal('newGame')}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Standard Game
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={meta.isBusy}
+                onClick={() => actions.openModal('import')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-1.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-40"
+              >
+                <FileInput className="h-3.5 w-3.5" />
+                Import
+              </button>
+              <button
+                type="button"
+                disabled={meta.isBusy || game.status === 'Completed'}
+                onClick={() => actions.requestRestart()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-1.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-40"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restart
+              </button>
+            </div>
+          </div>
         </aside>
       </div>
 
-      <NewGameDialog
-        open={newGameOpen}
-        hasInProgressStandard={Boolean(appState?.has_in_progress_standard)}
-        isBusy={meta.isBusy}
-        onSelectDifficulty={(d) => void handleStartStandard(d)}
-        onClose={() => setNewGameOpen(false)}
-      />
-
       <VictorySummary
         game={game}
-        onNewStandardGame={() => setNewGameOpen(true)}
+        onNewStandardGame={() => actions.openModal('newGame')}
         onOpenDailyCalendar={() => actions.setActiveTab('daily')}
       />
     </section>

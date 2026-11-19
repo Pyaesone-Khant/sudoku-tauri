@@ -16,10 +16,27 @@ export interface DailyDate {
   day: number;
 }
 
-/** Distinguishes a Standard Game from a date-seeded Daily Challenge. */
+/** Distinguishes a Standard Game, a Daily Challenge, or an Imported Puzzle. */
 export type GameKind =
   | { type: 'Standard' }
-  | { type: 'Daily'; date: DailyDate };
+  | { type: 'Daily'; date: DailyDate }
+  | { type: 'Imported' };
+
+/** Native macOS menu action identifiers emitted over Tauri events. */
+export type MenuActionId =
+  | 'menu_new_game'
+  | 'menu_import_puzzle'
+  | 'menu_restart_puzzle'
+  | 'menu_open_today_daily'
+  | 'menu_toggle_pause'
+  | 'menu_undo'
+  | 'menu_redo'
+  | 'menu_hint'
+  | 'menu_toggle_notes'
+  | 'menu_tab_play'
+  | 'menu_tab_daily'
+  | 'menu_tab_stats'
+  | 'menu_show_shortcuts';
 
 /** Lifecycle state of a Game. */
 export type GameStatus = 'Active' | 'Paused' | 'Completed' | 'Abandoned';
@@ -97,6 +114,7 @@ export interface GameSnapshot {
   can_undo: boolean;
   can_redo: boolean;
   correct_digit_counts: number[];
+  puzzle_string: string;
 }
 
 /** Top-level application state returned by mutating commands. */

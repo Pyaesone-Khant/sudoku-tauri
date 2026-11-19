@@ -1,4 +1,5 @@
-import { Award, Calendar, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Award, Calendar, Check, Copy, Plus } from 'lucide-react';
 import { formatDisplayDate, formatSolveTime, type GameSnapshot } from '../../api/types';
 import { ConfettiCanvas } from './ConfettiCanvas';
 
@@ -16,6 +17,8 @@ export function VictorySummary({
   onNewStandardGame,
   onOpenDailyCalendar,
 }: VictorySummaryProps) {
+  const [copied, setCopied] = useState(false);
+
   if (game.status !== 'Completed') {
     return null;
   }
@@ -23,7 +26,21 @@ export function VictorySummary({
   const subtitle =
     game.kind.type === 'Daily'
       ? `Daily Challenge · ${formatDisplayDate(game.kind.date)} · ${game.difficulty}`
-      : `Standard Game · ${game.difficulty}`;
+      : game.kind.type === 'Imported'
+        ? `Imported Puzzle · ${game.difficulty}`
+        : `Standard Game · ${game.difficulty}`;
+
+  const handleCopyResult = async () => {
+    const badge = game.flawless ? ' · Flawless Solve' : '';
+    const summary = `Sudoku (${subtitle}) · ${formatSolveTime(game.solve_time_secs)} · ${game.mistakes} Mistakes${badge} · Final Score ${game.score.final_score.toLocaleString()}`;
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable in restricted contexts.
+    }
+  };
 
   return (
     <>
@@ -92,22 +109,41 @@ export function VictorySummary({
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2.5">
+        <div className="mt-5 flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={onNewStandardGame}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-4 w-4" />
+              New Game
+            </button>
+            <button
+              type="button"
+              onClick={onOpenDailyCalendar}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+            >
+              <Calendar className="h-4 w-4" />
+              Daily Calendar
+            </button>
+          </div>
           <button
             type="button"
-            onClick={onNewStandardGame}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+            onClick={() => void handleCopyResult()}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
           >
-            <Plus className="h-4 w-4" />
-            New Game
-          </button>
-          <button
-            type="button"
-            onClick={onOpenDailyCalendar}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
-          >
-            <Calendar className="h-4 w-4" />
-            Daily Calendar
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[var(--ink-success)]" />
+                Copied Result
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                Copy Result
+              </>
+            )}
           </button>
         </div>
         </div>

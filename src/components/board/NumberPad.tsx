@@ -52,7 +52,8 @@ export function NumberPad() {
             type="button"
             disabled={disabled}
             data-celebrating={isCelebrating ? 'true' : undefined}
-            onClick={() => void actions.enterDigit(digit)}
+            onClick={(event) => void actions.enterDigit(digit, event.shiftKey)}
+            title="Click to place digit · Shift+Click to toggle Note"
             aria-label={`Enter ${digit}${notesMode ? ' as Note' : ''}, ${
               completed ? 'all 9 placed' : `${remaining} remaining`
             }`}

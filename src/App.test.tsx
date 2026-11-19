@@ -40,6 +40,7 @@ function buildGame(partial: Partial<GameSnapshot> = {}): GameSnapshot {
     can_undo: false,
     can_redo: false,
     correct_digit_counts: [0, 0, 0, 0, 1, 0, 0, 0, 0],
+    puzzle_string: '5'.padEnd(81, '0'),
     ...partial,
   };
 }
@@ -54,6 +55,38 @@ function createMockClient(initial: AppStateSnapshot): SudokuClient {
         active_slot: 'Standard',
         has_in_progress_standard: true,
         current_game: buildGame({ difficulty }),
+        last_move_outcome: null,
+      };
+      return current;
+    }),
+    importPuzzle: vi.fn(async (raw: string) => {
+      const cleaned = raw.replace(/\s+/g, '');
+      if (cleaned.length !== 81) {
+        throw new Error(`puzzle string must contain 81 cells (found ${cleaned.length})`);
+      }
+      current = {
+        ...current,
+        active_slot: 'Standard',
+        has_in_progress_standard: true,
+        current_game: buildGame({
+          id: 99,
+          kind: { type: 'Imported' },
+          difficulty: 'Medium',
+          puzzle_string: cleaned,
+        }),
+        last_move_outcome: null,
+      };
+      return current;
+    }),
+    restartGame: vi.fn(async () => {
+      current = {
+        ...current,
+        current_game: buildGame({
+          id: (current.current_game?.id ?? 1) + 1,
+          mistakes: 0,
+          hints_used: 0,
+          solve_time_secs: 0,
+        }),
         last_move_outcome: null,
       };
       return current;
@@ -404,5 +437,166 @@ describe('Sudoku Play View', () => {
     await user.keyboard('3');
 
     expect(await screen.findByTestId('digit-confetti-3')).toBeInTheDocument();
+  });
+
+  it('triggers unit completion shimmer wave across all 9 cells when completing a row', async () => {
+    const user = userEvent.setup();
+    const cells = buildCells();
+    // Pre-fill Row 1 columns 1..8 (indices 0..7) so placing column 9 (index 8) completes Row 1.
+    for (let c = 0; c < 8; c += 1) {
+      cells[c] = {
+        index: c,
+        value: c + 1,
+        is_given: c === 0,
+        is_mistake: false,
+        is_hinted: false,
+        notes: [],
+      };
+    }
+
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame({ cells }),
+      has_in_progress_standard: true,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    await screen.findByRole('grid', { name: 'Sudoku board' });
+
+    await user.click(screen.getByRole('button', { name: /Row 1, Column 9, empty/i }));
+    await user.keyboard('8');
+
+    await waitFor(() => {
+      const col1 = screen.getByRole('button', { name: /Row 1, Column 1,/i });
+      const col9 = screen.getByRole('button', { name: /Row 1, Column 9,/i });
+      expect(col1.className).toContain('animate-cell-complete');
+      expect(col9.className).toContain('animate-cell-complete');
+    });
+  });
+
+  it('validates and imports an 81-char Puzzle via ImportPuzzleDialog', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: null,
+      has_in_progress_standard: false,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    await user.click(await screen.findByRole('button', { name: /Import 81-Char Puzzle/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Import Puzzle' });
+    const textarea = within(dialog).getByLabelText('81-character Puzzle string');
+
+    // Invalid short input shows inline error without closing modal.
+    await user.type(textarea, '12345');
+    await user.click(within(dialog).getByRole('button', { name: /Validate & Play/i }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('81 cells');
+
+    // Valid 81-char string succeeds and launches Imported Puzzle.
+    const valid81 =
+      '530070000600195000098000060800060003400803001700020006060000280000419005000080079';
+    await user.clear(textarea);
+    await user.type(textarea, valid81);
+    await user.click(within(dialog).getByRole('button', { name: /Validate & Play/i }));
+
+    await waitFor(() => {
+      expect(client.importPuzzle).toHaveBeenCalledWith(valid81);
+      expect(screen.getByText('Imported Puzzle')).toBeInTheDocument();
+    });
+  });
+
+  it('prompts confirmation before Restarting a Game with progress and opens Shortcuts via TitleBar', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame({ solve_time_secs: 45 }),
+      has_in_progress_standard: true,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    await screen.findByRole('grid', { name: 'Sudoku board' });
+
+    // Open Shortcuts sheet from TitleBar button
+    await user.click(screen.getByRole('button', { name: 'Keyboard Shortcuts' }));
+    const shortcutsDialog = await screen.findByRole('dialog', { name: 'Keyboard Shortcuts' });
+    await user.click(within(shortcutsDialog).getByRole('button', { name: 'Close dialog' }));
+
+    // Restart prompts confirmation because solve_time_secs > 0
+    await user.click(screen.getByRole('button', { name: 'Restart' }));
+    const restartDialog = await screen.findByRole('dialog', { name: 'Restart Puzzle' });
+    await user.click(within(restartDialog).getByRole('button', { name: 'Restart' }));
+
+    await waitFor(() => {
+      expect(client.restartGame).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('toggles Note with Shift+Click on NumberPad and copies solved result to clipboard', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame(),
+      has_in_progress_standard: true,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    const { rerender } = render(<App client={client} />);
+    await screen.findByRole('grid', { name: 'Sudoku board' });
+
+    await user.click(screen.getByRole('button', { name: /Row 1, Column 2, empty/i }));
+    await user.keyboard('{Shift>}');
+    await user.click(screen.getByRole('button', { name: /Enter 4, 9 remaining/i }));
+    await user.keyboard('{/Shift}');
+
+    await waitFor(() => {
+      expect(client.toggleNote).toHaveBeenCalledWith(1, 4);
+    });
+
+    // Verify Copy Result on VictorySummary
+    const solvedClient = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame({
+        status: 'Completed',
+        solve_time_secs: 150,
+        flawless: true,
+        score: {
+          earned_score: 2000,
+          time_bonus: 500,
+          mistake_penalty: 0,
+          hint_penalty: 0,
+          total_penalty: 0,
+          final_score: 2500,
+        },
+      }),
+      has_in_progress_standard: false,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: 'Completed',
+    });
+
+    rerender(<App client={solvedClient} />);
+    const victoryDialog = await screen.findByRole('dialog', { name: 'Puzzle completed' });
+    await user.click(within(victoryDialog).getByRole('button', { name: /Copy Result/i }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Final Score 2,500'));
+    });
   });
 });

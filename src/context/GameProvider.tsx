@@ -9,19 +9,25 @@ import {
   type ReactNode,
 } from 'react';
 import { tauriSudokuClient, type SudokuClient } from '../api/sudokuClient';
-import type {
-  ActiveSlot,
-  AppStateSnapshot,
-  DailyCalendarMonth,
-  Difficulty,
-  GameSnapshot,
-  StatsSummary,
+import {
+  formatIsoDate,
+  type ActiveSlot,
+  type AppStateSnapshot,
+  type CellSnapshot,
+  type DailyCalendarMonth,
+  type Difficulty,
+  type GameSnapshot,
+  type MenuActionId,
+  type StatsSummary,
 } from '../api/types';
 import { playSoundCue } from '../audio/soundEngine';
 import { usePreferences } from './PreferencesProvider';
 
 /** Top-level navigation tabs for the desktop shell. */
 export type AppTab = 'play' | 'daily' | 'stats';
+
+/** Global modal identifier coordinated across menus, shortcuts, and buttons. */
+export type ActiveModal = 'newGame' | 'import' | 'shortcuts' | 'restartConfirm';
 
 /** Read-only state slice exposed by `GameProvider`. */
 export interface GameStateSlice {
@@ -31,17 +37,25 @@ export interface GameStateSlice {
   notesMode: boolean;
   displaySolveTimeSecs: number;
   activeTab: AppTab;
+  activeModal: ActiveModal | null;
   errorMessage: string | null;
-  /** Digit (`1..=9`) that just reached all 9 placements, for brief completion celebration. */
+  /** Digit (`1..=9`) that just reached all 9 placements, for NumberPad micro-confetti. */
   celebratingDigit: number | null;
+  /** Board cell indices currently playing a completion shimmer (digit or row/col/box). */
+  celebratingCells: ReadonlySet<number>;
 }
 
 /** Mutating actions exposed by `GameProvider`. */
 export interface GameActionsSlice {
   setActiveTab: (tab: AppTab) => void;
+  openModal: (modal: ActiveModal) => void;
+  closeModal: () => void;
   selectCell: (index: number | null) => void;
   toggleNotesMode: () => void;
   startStandardGame: (difficulty: Difficulty) => Promise<void>;
+  importPuzzle: (raw: string) => Promise<string | null>;
+  requestRestart: () => void;
+  restartGame: () => Promise<void>;
   openDailyChallenge: (isoDate: string) => Promise<void>;
   switchActiveSlot: (slot: ActiveSlot) => Promise<void>;
   enterDigit: (digit: number, forceNote?: boolean) => Promise<void>;
@@ -73,6 +87,87 @@ export interface GameContextValue {
 
 const GameContext = createContext<GameContextValue | null>(null);
 
+const EMPTY_CELL_SET: ReadonlySet<number> = new Set();
+
+function isUnitComplete(cells: readonly CellSnapshot[], indices: readonly number[]): boolean {
+  return indices.every((idx) => {
+    const cell = cells[idx];
+    return cell !== undefined && cell.value !== null && !cell.is_mistake;
+  });
+}
+
+function buildAllUnits(): number[][] {
+  const units: number[][] = [];
+  for (let r = 0; r < 9; r += 1) {
+    units.push(Array.from({ length: 9 }, (_, c) => r * 9 + c));
+  }
+  for (let c = 0; c < 9; c += 1) {
+    units.push(Array.from({ length: 9 }, (_, r) => r * 9 + c));
+  }
+  for (let b = 0; b < 9; b += 1) {
+    const br = Math.floor(b / 3) * 3;
+    const bc = (b % 3) * 3;
+    const box: number[] = [];
+    for (let dr = 0; dr < 3; dr += 1) {
+      for (let dc = 0; dc < 3; dc += 1) {
+        box.push((br + dr) * 9 + (bc + dc));
+      }
+    }
+    units.push(box);
+  }
+  return units;
+}
+
+const ALL_UNITS = buildAllUnits();
+
+function detectCelebration(
+  prevGame: GameSnapshot | null,
+  nextGame: GameSnapshot | null,
+): { digit: number | null; cells: ReadonlySet<number> } {
+  if (!prevGame || !nextGame || prevGame.id !== nextGame.id) {
+    return { digit: null, cells: EMPTY_CELL_SET };
+  }
+
+  let completedDigit: number | null = null;
+  for (let i = 0; i < 9; i += 1) {
+    const before = prevGame.correct_digit_counts[i] ?? 0;
+    const after = nextGame.correct_digit_counts[i] ?? 0;
+    if (before < 9 && after === 9) {
+      completedDigit = i + 1;
+      break;
+    }
+  }
+
+  const celebrating = new Set<number>();
+  if (completedDigit !== null) {
+    for (const cell of nextGame.cells) {
+      if (cell.value === completedDigit && !cell.is_mistake) {
+        celebrating.add(cell.index);
+      }
+    }
+  }
+
+  for (const unit of ALL_UNITS) {
+    if (!isUnitComplete(prevGame.cells, unit) && isUnitComplete(nextGame.cells, unit)) {
+      for (const idx of unit) {
+        celebrating.add(idx);
+      }
+    }
+  }
+
+  return {
+    digit: completedDigit,
+    cells: celebrating.size > 0 ? celebrating : EMPTY_CELL_SET,
+  };
+}
+
+function hasGameProgress(game: GameSnapshot): boolean {
+  if (game.mistakes > 0 || game.hints_used > 0 || game.solve_time_secs > 0) {
+    return true;
+  }
+  return game.cells.some((c) => !c.is_given && (c.value !== null || c.notes.length > 0));
+}
+
 interface GameProviderProps {
   client?: SudokuClient;
   children: ReactNode;
@@ -80,7 +175,7 @@ interface GameProviderProps {
 
 /**
  * Decouples UI views from Tauri IPC while maintaining authoritative Rust snapshots,
- * active Solve Time ticking, auto-pause listeners, and tactile sound cues.
+ * active Solve Time ticking, celebration cues, native menu events, and modal state.
  */
 export function GameProvider({ client = tauriSudokuClient, children }: GameProviderProps) {
   const { muted } = usePreferences();
@@ -91,11 +186,13 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
   const [selectedCell, setSelectedCell] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
   const [activeTab, setActiveTabState] = useState<AppTab>('play');
+  const [activeModal, setActiveModal] = useState<ActiveModal | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pendingElapsedSecs, setPendingElapsedSecs] = useState(0);
   const [celebratingDigit, setCelebratingDigit] = useState<number | null>(null);
+  const [celebratingCells, setCelebratingCells] = useState<ReadonlySet<number>>(EMPTY_CELL_SET);
 
   const pendingElapsedRef = useRef(0);
   pendingElapsedRef.current = pendingElapsedSecs;
@@ -119,26 +216,20 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     setPendingElapsedSecs(0);
     pendingElapsedRef.current = 0;
 
-    // Detect if any digit 1..=9 just crossed from <9 to 9 in the same Game.
-    let newlyCompletedDigit: number | null = null;
-    if (prevGame && nextGame && prevGame.id === nextGame.id) {
-      for (let i = 0; i < 9; i += 1) {
-        const before = prevGame.correct_digit_counts[i] ?? 0;
-        const after = nextGame.correct_digit_counts[i] ?? 0;
-        if (before < 9 && after === 9) {
-          newlyCompletedDigit = i + 1;
-          break;
-        }
-      }
-    }
+    const { digit: newlyCompletedDigit, cells: newlyCompletedCells } = detectCelebration(
+      prevGame,
+      nextGame,
+    );
 
-    if (newlyCompletedDigit !== null) {
+    if (newlyCompletedDigit !== null || newlyCompletedCells.size > 0) {
       setCelebratingDigit(newlyCompletedDigit);
+      setCelebratingCells(newlyCompletedCells);
       if (celebrateTimerRef.current !== null) {
         window.clearTimeout(celebrateTimerRef.current);
       }
       celebrateTimerRef.current = window.setTimeout(() => {
         setCelebratingDigit(null);
+        setCelebratingCells(EMPTY_CELL_SET);
         celebrateTimerRef.current = null;
       }, 900);
     }
@@ -169,50 +260,9 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     }
   }, [client]);
 
-  // Initial load & auto-pause event subscription.
-  useEffect(() => {
-    let active = true;
-    let unlisten: (() => void) | undefined;
-
-    async function init() {
-      try {
-        const snapshot = await client.getAppState();
-        if (active) {
-          prevGameRef.current = snapshot.current_game;
-          setAppState(snapshot);
-          setIsLoading(false);
-        }
-      } catch (err) {
-        if (active) {
-          setErrorMessage(err instanceof Error ? err.message : String(err));
-          setIsLoading(false);
-        }
-      }
-
-      try {
-        unlisten = await client.onAutoPaused((snapshot) => {
-          if (active) {
-            setAppState(snapshot);
-            setPendingElapsedSecs(0);
-            pendingElapsedRef.current = 0;
-          }
-        });
-      } catch {
-        // Non-Tauri test environments may not provide an event bus.
-      }
-    }
-
-    void init();
-    return () => {
-      active = false;
-      if (unlisten) {
-        unlisten();
-      }
-    };
-  }, [client]);
-
   const game = appState?.current_game ?? null;
-  const isActivelyPlaying = activeTab === 'play' && game?.status === 'Active';
+  const isActivelyPlaying =
+    activeTab === 'play' && activeModal === null && game?.status === 'Active';
 
   // Local 1-second visual timer with periodic 5-second persistence sync to Rust.
   useEffect(() => {
@@ -258,8 +308,17 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     [client, game?.status, runMutation],
   );
 
+  const openModal = useCallback((modal: ActiveModal) => {
+    setActiveModal(modal);
+  }, []);
+
+  const closeModal = useCallback(() => {
+    setActiveModal(null);
+  }, []);
+
   const startStandardGame = useCallback(
     async (difficulty: Difficulty) => {
+      setActiveModal(null);
       await runMutation(() => client.startStandardGame(difficulty));
       setSelectedCell(null);
       setNotesMode(false);
@@ -268,8 +327,50 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     [client, runMutation],
   );
 
+  const importPuzzle = useCallback(
+    async (raw: string): Promise<string | null> => {
+      setIsBusy(true);
+      setErrorMessage(null);
+      try {
+        await flushElapsedTime();
+        const snapshot = await client.importPuzzle(raw);
+        applySnapshot(snapshot);
+        setSelectedCell(null);
+        setNotesMode(false);
+        setActiveModal(null);
+        setActiveTabState('play');
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [applySnapshot, client, flushElapsedTime],
+  );
+
+  const restartGame = useCallback(async () => {
+    setActiveModal(null);
+    await runMutation(() => client.restartGame());
+    setSelectedCell(null);
+    setNotesMode(false);
+    setActiveTabState('play');
+  }, [client, runMutation]);
+
+  const requestRestart = useCallback(() => {
+    if (!game || (game.status !== 'Active' && game.status !== 'Paused')) {
+      return;
+    }
+    if (hasGameProgress(game)) {
+      setActiveModal('restartConfirm');
+    } else {
+      void restartGame();
+    }
+  }, [game, restartGame]);
+
   const openDailyChallenge = useCallback(
     async (isoDate: string) => {
+      setActiveModal(null);
       await runMutation(() => client.openDailyChallenge(isoDate));
       setSelectedCell(null);
       setNotesMode(false);
@@ -397,6 +498,150 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     setErrorMessage(null);
   }, []);
 
+  const handleMenuAction = useCallback(
+    (action: MenuActionId) => {
+      switch (action) {
+        case 'menu_new_game':
+          setActiveModal('newGame');
+          break;
+        case 'menu_import_puzzle':
+          setActiveModal('import');
+          break;
+        case 'menu_restart_puzzle':
+          requestRestart();
+          break;
+        case 'menu_open_today_daily':
+          if (appState) {
+            void openDailyChallenge(formatIsoDate(appState.today));
+          }
+          break;
+        case 'menu_toggle_pause':
+          if (game?.status === 'Active') {
+            void pauseGame();
+          } else if (game?.status === 'Paused') {
+            void resumeGame();
+          }
+          break;
+        case 'menu_undo':
+          void undo();
+          break;
+        case 'menu_redo':
+          void redo();
+          break;
+        case 'menu_hint':
+          void requestHint();
+          break;
+        case 'menu_toggle_notes':
+          toggleNotesMode();
+          break;
+        case 'menu_tab_play':
+          setActiveTab('play');
+          break;
+        case 'menu_tab_daily':
+          setActiveTab('daily');
+          break;
+        case 'menu_tab_stats':
+          setActiveTab('stats');
+          break;
+        case 'menu_show_shortcuts':
+          setActiveModal('shortcuts');
+          break;
+      }
+    },
+    [
+      appState,
+      game?.status,
+      openDailyChallenge,
+      pauseGame,
+      redo,
+      requestHint,
+      requestRestart,
+      resumeGame,
+      setActiveTab,
+      toggleNotesMode,
+      undo,
+    ],
+  );
+
+  const menuActionRef = useRef(handleMenuAction);
+  menuActionRef.current = handleMenuAction;
+
+  // Initial load, auto-pause event subscription, and native menu event subscription.
+  useEffect(() => {
+    let active = true;
+    let unlistenPause: (() => void) | undefined;
+    let unlistenMenu: (() => void) | undefined;
+
+    async function init() {
+      try {
+        const snapshot = await client.getAppState();
+        if (active) {
+          prevGameRef.current = snapshot.current_game;
+          setAppState(snapshot);
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (active) {
+          setErrorMessage(err instanceof Error ? err.message : String(err));
+          setIsLoading(false);
+        }
+      }
+
+      try {
+        unlistenPause = await client.onAutoPaused((snapshot) => {
+          if (active) {
+            prevGameRef.current = snapshot.current_game;
+            setAppState(snapshot);
+            setPendingElapsedSecs(0);
+            pendingElapsedRef.current = 0;
+          }
+        });
+      } catch {
+        // Non-Tauri test environments may not provide an event bus.
+      }
+
+      try {
+        if (client.onMenuAction) {
+          unlistenMenu = await client.onMenuAction((action) => {
+            if (active) {
+              menuActionRef.current(action);
+            }
+          });
+        }
+      } catch {
+        // Non-Tauri test environments may not provide an event bus.
+      }
+    }
+
+    void init();
+    return () => {
+      active = false;
+      if (unlistenPause) {
+        unlistenPause();
+      }
+      if (unlistenMenu) {
+        unlistenMenu();
+      }
+    };
+  }, [client]);
+
+  // Global ⌘/ shortcut for Keyboard Shortcuts cheat sheet and Escape to close open modals.
+  useEffect(() => {
+    function handleGlobalKeys(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key === '/') {
+        event.preventDefault();
+        setActiveModal((prev) => (prev === 'shortcuts' ? null : 'shortcuts'));
+        return;
+      }
+      if (event.key === 'Escape' && activeModal !== null) {
+        event.preventDefault();
+        setActiveModal(null);
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKeys);
+    return () => window.removeEventListener('keydown', handleGlobalKeys);
+  }, [activeModal]);
+
   const displaySolveTimeSecs = (game?.solve_time_secs ?? 0) + pendingElapsedSecs;
 
   const value = useMemo<GameContextValue>(
@@ -408,14 +653,21 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         notesMode,
         displaySolveTimeSecs,
         activeTab,
+        activeModal,
         errorMessage,
         celebratingDigit,
+        celebratingCells,
       },
       actions: {
         setActiveTab,
+        openModal,
+        closeModal,
         selectCell: setSelectedCell,
         toggleNotesMode,
         startStandardGame,
+        importPuzzle,
+        requestRestart,
+        restartGame,
         openDailyChallenge,
         switchActiveSlot,
         enterDigit,
@@ -437,26 +689,33 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
       },
     }),
     [
+      activeModal,
       activeTab,
       appState,
       applyHint,
+      celebratingCells,
       celebratingDigit,
       clearError,
+      closeModal,
       dismissHint,
       displaySolveTimeSecs,
       enterDigit,
       eraseSelected,
       errorMessage,
       game,
+      importPuzzle,
       isBusy,
       isLoading,
       loadDailyCalendar,
       loadStats,
       notesMode,
       openDailyChallenge,
+      openModal,
       pauseGame,
       redo,
       requestHint,
+      requestRestart,
+      restartGame,
       resumeGame,
       selectedCell,
       setActiveTab,

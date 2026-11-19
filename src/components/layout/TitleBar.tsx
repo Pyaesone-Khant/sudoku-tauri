@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Monitor, Moon, SlidersHorizontal, Sun, Volume2, VolumeX } from 'lucide-react';
+import { HelpCircle, Monitor, Moon, SlidersHorizontal, Sun, Volume2, VolumeX } from 'lucide-react';
 import { useGame, type AppTab } from '../../context/GameProvider';
 import { usePreferences, type ThemePreference } from '../../context/PreferencesProvider';
 
@@ -73,6 +73,16 @@ export function TitleBar() {
       </nav>
 
       <div ref={popoverRef} className="relative flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => actions.openModal('shortcuts')}
+          aria-label="Keyboard Shortcuts"
+          title="Keyboard Shortcuts (⌘/)"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
+        </button>
+
         <button
           type="button"
           onClick={toggleMuted}

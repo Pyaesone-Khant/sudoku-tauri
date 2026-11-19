@@ -201,7 +201,9 @@ export function StatsView() {
                         <span className="font-medium">
                           {record.kind.type === 'Daily'
                             ? `Daily · ${formatDisplayDate(record.kind.date)}`
-                            : 'Standard'}
+                            : record.kind.type === 'Imported'
+                              ? 'Imported'
+                              : 'Standard'}
                         </span>
                         {record.flawless ? (
                           <Award
