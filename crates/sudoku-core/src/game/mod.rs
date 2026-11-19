@@ -85,6 +85,8 @@ pub struct GameSnapshot {
     pub can_redo: bool,
     /// Count of correctly placed occurrences for each digit `1..=9` (index 0 = digit 1).
     pub correct_digit_counts: [u8; 9],
+    /// Canonical 81-character starting Givens string (`1-9` and `0` for blanks).
+    pub puzzle_string: String,
 }
 
 /// A player's single play session on a Puzzle.
@@ -477,6 +479,7 @@ impl Game {
             can_undo: !self.undo_stack.is_empty(),
             can_redo: !self.redo_stack.is_empty(),
             correct_digit_counts,
+            puzzle_string: self.puzzle.to_81_string(),
         }
     }
 

@@ -2,11 +2,13 @@
 
 use std::sync::Mutex;
 
+use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 
 use crate::error::DomainError;
 use crate::game::Game;
-use crate::model::DailyDate;
+use crate::generator::generate_standard_puzzle;
+use crate::model::{DailyDate, Difficulty, Puzzle};
 use crate::stats::CompletedGameRecord;
 
 /// Identifies which active Game slot is currently focused on the Play screen.
@@ -69,6 +71,23 @@ pub trait GameRepository: Send + Sync {
 pub trait Clock: Send + Sync {
     /// Returns today's local Gregorian calendar date.
     fn today(&self) -> DailyDate;
+}
+
+/// Puzzle generation port allowing `src-tauri` to supply pre-warmed puzzles.
+pub trait PuzzleSource: Send + Sync {
+    /// Returns a freshly generated Puzzle matching `difficulty`.
+    fn take_standard_puzzle(&self, difficulty: Difficulty) -> Puzzle;
+}
+
+/// Synchronous on-demand `PuzzleSource` used as the default in tests and CLI callers.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct OnDemandPuzzleSource;
+
+impl PuzzleSource for OnDemandPuzzleSource {
+    fn take_standard_puzzle(&self, difficulty: Difficulty) -> Puzzle {
+        let mut rng = OsRng;
+        generate_standard_puzzle(difficulty, &mut rng)
+    }
 }
 
 /// Deterministic in-memory `GameRepository` for fast unit and integration tests.

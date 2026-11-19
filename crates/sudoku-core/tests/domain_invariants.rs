@@ -173,3 +173,85 @@ fn persisted_state_auto_pauses_on_reload() {
     assert_eq!(snap.current_game.as_ref().expect("g").mistakes, 1);
     assert_eq!(snap.current_game.as_ref().expect("g").solve_time_secs, 25);
 }
+
+#[test]
+fn imported_puzzle_records_history_without_affecting_win_streak_or_difficulty_stats() {
+    let mut app = make_app("2026-11-19");
+
+    // Preserve an active Daily Challenge when importing a puzzle.
+    let today: DailyDate = "2026-11-19".parse().expect("date");
+    app.open_daily_challenge(today).expect("open daily");
+
+    let raw = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+    let imported = app.import_puzzle(raw).expect("import puzzle");
+    let game = imported.current_game.expect("imported game");
+    assert_eq!(game.kind, GameKind::Imported);
+    assert_eq!(game.puzzle_string, raw);
+    assert_eq!(imported.in_progress_daily_date, Some(today));
+
+    app.sync_solve_time(95).expect("time");
+    solve_focused_game(&mut app);
+
+    let stats = app.stats_summary();
+    assert_eq!(stats.win_streak_current, 0);
+    assert_eq!(stats.by_difficulty[0].games_completed, 0);
+    assert_eq!(stats.recent_history.len(), 1);
+    assert_eq!(stats.recent_history[0].kind, GameKind::Imported);
+}
+
+#[test]
+fn restart_current_game_resets_board_and_updates_win_streak_only_for_standard() {
+    let mut app = make_app("2026-11-19");
+
+    // Build a Win Streak of 1 on Standard Easy.
+    app.start_standard_game(Difficulty::Easy).expect("start 1");
+    solve_focused_game(&mut app);
+    assert_eq!(app.stats_summary().win_streak_current, 1);
+
+    // Start a second Standard game, record a mistake + solve time, then restart.
+    let started = app.start_standard_game(Difficulty::Easy).expect("start 2");
+    let orig_puzzle = started
+        .current_game
+        .as_ref()
+        .expect("g")
+        .puzzle_string
+        .clone();
+    let cell = CellIndex::new(
+        app.focused_game()
+            .expect("game")
+            .puzzle()
+            .givens
+            .iter()
+            .position(Option::is_none)
+            .expect("editable"),
+    )
+    .expect("cell");
+    let sol = app
+        .focused_game()
+        .expect("game")
+        .puzzle()
+        .solution_digit(cell)
+        .expect("sol");
+    let wrong = Digit::new(if sol.get() == 9 { 1 } else { sol.get() + 1 }).expect("wrong");
+    app.place_digit(cell, wrong).expect("mistake");
+    app.sync_solve_time(30).expect("time");
+
+    let restarted = app.restart_current_game().expect("restart standard");
+    let g = restarted.current_game.expect("restarted game");
+    assert_eq!(g.puzzle_string, orig_puzzle);
+    assert_eq!(g.mistakes, 0);
+    assert_eq!(g.solve_time_secs, 0);
+    assert_eq!(g.score.final_score, 0);
+    assert_eq!(app.stats_summary().win_streak_current, 0);
+    assert_eq!(app.stats_summary().by_difficulty[0].games_abandoned, 1);
+
+    // Restarting an in-progress Daily Challenge keeps Standard Win Streak intact.
+    let today: DailyDate = "2026-11-19".parse().expect("date");
+    app.open_daily_challenge(today).expect("open daily");
+    app.sync_solve_time(55).expect("daily time");
+    let daily_restarted = app.restart_current_game().expect("restart daily");
+    assert_eq!(
+        daily_restarted.current_game.expect("daily").solve_time_secs,
+        0
+    );
+}

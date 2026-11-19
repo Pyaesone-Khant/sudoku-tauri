@@ -19,7 +19,8 @@ pub use model::{
     CellIndex, DailyDate, Difficulty, Digit, GameKind, GameStatus, NotesMask, Puzzle, Weekday,
 };
 pub use ports::{
-    ActiveSlot, Clock, FixedClock, GameRepository, InMemoryRepository, PersistedState,
+    ActiveSlot, Clock, FixedClock, GameRepository, InMemoryRepository, OnDemandPuzzleSource,
+    PersistedState, PuzzleSource,
 };
 pub use scoring::{compute_score_breakdown, compute_time_bonus, ScoreBreakdown};
 pub use service::{AppStateSnapshot, SudokuApp};

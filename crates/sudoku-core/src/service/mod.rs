@@ -1,13 +1,14 @@
 //! Application orchestrator enforcing dual active slots, Daily locking, and auto-save.
 
-use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 
 use crate::error::DomainError;
 use crate::game::{Game, GameSnapshot, MoveOutcome};
-use crate::generator::{generate_daily_puzzle, generate_standard_puzzle};
+use crate::generator::{generate_daily_puzzle, parse_imported_puzzle};
 use crate::model::{CellIndex, DailyDate, Difficulty, Digit, GameKind, GameStatus};
-use crate::ports::{ActiveSlot, Clock, GameRepository, PersistedState};
+use crate::ports::{
+    ActiveSlot, Clock, GameRepository, OnDemandPuzzleSource, PersistedState, PuzzleSource,
+};
 use crate::solver::HintSuggestion;
 use crate::stats::{
     build_daily_calendar_month, build_stats_summary, CompletedGameRecord, DailyCalendarMonth,
@@ -33,15 +34,27 @@ pub struct AppStateSnapshot {
 
 /// Clean Architecture application service owning all game orchestration.
 #[derive(Debug)]
-pub struct SudokuApp<R: GameRepository, C: Clock> {
+pub struct SudokuApp<R: GameRepository, C: Clock, P: PuzzleSource = OnDemandPuzzleSource> {
     repo: R,
     clock: C,
+    puzzle_source: P,
     state: PersistedState,
 }
 
-impl<R: GameRepository, C: Clock> SudokuApp<R, C> {
-    /// Loads persisted offline state and constructs the application service.
+impl<R: GameRepository, C: Clock> SudokuApp<R, C, OnDemandPuzzleSource> {
+    /// Loads persisted offline state using the default on-demand puzzle generator.
     pub fn load(repo: R, clock: C) -> Result<Self, DomainError> {
+        Self::load_with_puzzle_source(repo, clock, OnDemandPuzzleSource)
+    }
+}
+
+impl<R: GameRepository, C: Clock, P: PuzzleSource> SudokuApp<R, C, P> {
+    /// Loads persisted offline state and constructs the application service with a custom `PuzzleSource`.
+    pub fn load_with_puzzle_source(
+        repo: R,
+        clock: C,
+        puzzle_source: P,
+    ) -> Result<Self, DomainError> {
         let mut state = repo.load()?;
         // Any active Game left running across a crash/quit resumes cleanly in `Paused` state
         // so Solve Time doesn't silently tick before the player is ready.
@@ -55,7 +68,12 @@ impl<R: GameRepository, C: Clock> SudokuApp<R, C> {
                 let _ = game.pause();
             }
         }
-        Ok(Self { repo, clock, state })
+        Ok(Self {
+            repo,
+            clock,
+            puzzle_source,
+            state,
+        })
     }
 
     /// Returns the authoritative top-level app state snapshot.
@@ -87,28 +105,59 @@ impl<R: GameRepository, C: Clock> SudokuApp<R, C> {
         &mut self,
         difficulty: Difficulty,
     ) -> Result<AppStateSnapshot, DomainError> {
-        if let Some(existing) = self.state.active_standard.as_mut() {
-            if matches!(existing.status(), GameStatus::Active | GameStatus::Paused) {
-                existing.abandon();
-                let d_idx = difficulty_index(existing.difficulty());
-                self.state.abandoned_by_difficulty[d_idx] =
-                    self.state.abandoned_by_difficulty[d_idx].saturating_add(1);
-                self.state.win_streak_current = 0;
-            }
-        }
+        self.abandon_standard_slot_if_active();
+        self.pause_daily_slot_if_active();
 
-        // Pause active Daily if user switches away from it.
-        if let Some(daily) = self.state.active_daily.as_mut() {
-            if daily.status() == GameStatus::Active {
-                let _ = daily.pause();
-            }
-        }
-
-        let mut rng = OsRng;
-        let puzzle = generate_standard_puzzle(difficulty, &mut rng);
+        let puzzle = self.puzzle_source.take_standard_puzzle(difficulty);
         let id = self.allocate_id();
         self.state.active_standard = Some(Game::new(id, GameKind::Standard, puzzle));
         self.state.active_slot = ActiveSlot::Standard;
+        self.persist()?;
+        Ok(self.app_snapshot(None))
+    }
+
+    /// Parses and starts an Imported Puzzle in the Standard slot.
+    ///
+    /// Any prior in-progress Standard Game is abandoned (resetting Win Streak), while
+    /// any active Daily Challenge remains untouched and paused.
+    pub fn import_puzzle(&mut self, raw: &str) -> Result<AppStateSnapshot, DomainError> {
+        let puzzle = parse_imported_puzzle(raw)?;
+        self.abandon_standard_slot_if_active();
+        self.pause_daily_slot_if_active();
+
+        let id = self.allocate_id();
+        self.state.active_standard = Some(Game::new(id, GameKind::Imported, puzzle));
+        self.state.active_slot = ActiveSlot::Standard;
+        self.persist()?;
+        Ok(self.app_snapshot(None))
+    }
+
+    /// Restarts the currently focused in-progress Puzzle back to its initial Givens.
+    ///
+    /// For a Standard Game, this records the prior run as `Abandoned` and resets `Win Streak`.
+    /// For a Daily Challenge or Imported Puzzle, it starts a fresh attempt without touching `Win Streak`.
+    pub fn restart_current_game(&mut self) -> Result<AppStateSnapshot, DomainError> {
+        let (kind, puzzle) = {
+            let game = self.focused_game().ok_or(DomainError::NoActiveGame)?;
+            if !matches!(game.status(), GameStatus::Active | GameStatus::Paused) {
+                return Err(DomainError::GameNotActive);
+            }
+            (game.kind(), game.puzzle().clone())
+        };
+
+        let id = self.allocate_id();
+        match kind {
+            GameKind::Standard => {
+                self.abandon_standard_slot_if_active();
+                self.state.active_standard = Some(Game::new(id, GameKind::Standard, puzzle));
+            }
+            GameKind::Imported => {
+                self.state.active_standard = Some(Game::new(id, GameKind::Imported, puzzle));
+            }
+            GameKind::Daily(date) => {
+                self.state.active_daily = Some(Game::new(id, GameKind::Daily(date), puzzle));
+            }
+        }
         self.persist()?;
         Ok(self.app_snapshot(None))
     }
@@ -378,6 +427,30 @@ impl<R: GameRepository, C: Clock> SudokuApp<R, C> {
             }
         }
         self.state.completed_games.push(record);
+    }
+
+    fn abandon_standard_slot_if_active(&mut self) {
+        if let Some(existing) = self.state.active_standard.as_mut() {
+            if matches!(existing.status(), GameStatus::Active | GameStatus::Paused) {
+                let was_standard = existing.kind() == GameKind::Standard;
+                let diff = existing.difficulty();
+                existing.abandon();
+                if was_standard {
+                    let d_idx = difficulty_index(diff);
+                    self.state.abandoned_by_difficulty[d_idx] =
+                        self.state.abandoned_by_difficulty[d_idx].saturating_add(1);
+                    self.state.win_streak_current = 0;
+                }
+            }
+        }
+    }
+
+    fn pause_daily_slot_if_active(&mut self) {
+        if let Some(daily) = self.state.active_daily.as_mut() {
+            if daily.status() == GameStatus::Active {
+                let _ = daily.pause();
+            }
+        }
     }
 
     fn persist(&self) -> Result<(), DomainError> {
