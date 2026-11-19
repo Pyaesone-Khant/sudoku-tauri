@@ -40,7 +40,7 @@ export function TitleBar() {
   return (
     <header
       data-tauri-drag-region
-      className="relative grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85 px-4 backdrop-blur-md"
+      className="relative z-30 grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85 px-4 backdrop-blur-md"
     >
       <div data-tauri-drag-region className="flex items-center pl-16">
         <span className="text-[13px] font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -111,6 +111,7 @@ export function TitleBar() {
           <div
             role="dialog"
             aria-label="Settings"
+            onMouseDown={(event) => event.stopPropagation()}
             className="absolute right-0 top-9 z-40 w-56 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-3 shadow-lg"
           >
             <div className="mb-2 text-[12px] font-medium text-[var(--ink-secondary)]">

@@ -628,4 +628,40 @@ describe('Sudoku Play View', () => {
       LIGHT_THEME['--cta-primary-bg'],
     );
   });
+
+  it('elevates TitleBar header stacking context and isolates Settings popover pointer events from drag/outside-close', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: null,
+      has_in_progress_standard: false,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    const header = screen.getByRole('banner');
+    expect(header.className).toContain('z-30');
+
+    await user.click(await screen.findByRole('button', { name: 'Appearance settings' }));
+    const settings = await screen.findByRole('dialog', { name: 'Settings' });
+
+    const documentMouseDown = vi.fn();
+    document.addEventListener('mousedown', documentMouseDown);
+    try {
+      await user.click(within(settings).getByRole('button', { name: 'Dark' }));
+      expect(documentMouseDown).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+      expect(document.documentElement.dataset.theme).toBe('dark');
+
+      await user.click(within(settings).getByRole('button', { name: 'System' }));
+      expect(document.documentElement.dataset.theme).toBe('light');
+
+      await user.click(within(settings).getByRole('button', { name: 'Light' }));
+      expect(document.documentElement.dataset.theme).toBe('light');
+    } finally {
+      document.removeEventListener('mousedown', documentMouseDown);
+    }
+  });
 });
