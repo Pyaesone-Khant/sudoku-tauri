@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type MouseEvent } from 'react';
 import type { CellSnapshot } from '../../api/types';
 
 interface BoardCellProps {
@@ -8,9 +8,13 @@ interface BoardCellProps {
   isSameDigit: boolean;
   isHintTarget: boolean;
   isHintHighlight: boolean;
+  hintFocusDigits?: ReadonlySet<number>;
+  hintElimDigits?: ReadonlySet<number>;
   isCelebrating: boolean;
   isObscured: boolean;
-  onSelect: (index: number) => void;
+  onCellClick: (index: number, event: MouseEvent<HTMLButtonElement>) => void;
+  onCellMouseDown: (index: number, event: MouseEvent<HTMLButtonElement>) => void;
+  onCellMouseEnter: (index: number) => void;
 }
 
 const NOTE_DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -25,9 +29,13 @@ export const BoardCell = memo(function BoardCell({
   isSameDigit,
   isHintTarget,
   isHintHighlight,
+  hintFocusDigits,
+  hintElimDigits,
   isCelebrating,
   isObscured,
-  onSelect,
+  onCellClick,
+  onCellMouseDown,
+  onCellMouseEnter,
 }: BoardCellProps) {
   const row = Math.floor(cell.index / 9);
   const col = cell.index % 9;
@@ -70,7 +78,9 @@ export const BoardCell = memo(function BoardCell({
   return (
     <button
       type="button"
-      onClick={() => onSelect(cell.index)}
+      onClick={(event) => onCellClick(cell.index, event)}
+      onMouseDown={(event) => onCellMouseDown(cell.index, event)}
+      onMouseEnter={() => onCellMouseEnter(cell.index)}
       style={isCelebrating ? { animationDelay: `${celebrationDelayMs}ms` } : undefined}
       aria-label={`Row ${row + 1}, Column ${col + 1}${
         isObscured
@@ -90,14 +100,29 @@ export const BoardCell = memo(function BoardCell({
         </span>
       ) : cell.notes.length > 0 ? (
         <span className="grid h-full w-full grid-cols-3 grid-rows-3 place-items-center">
-          {NOTE_DIGITS.map((d) => (
-            <span
-              key={d}
-              className="tabular-nums text-[clamp(8px,1.25vh,10px)] font-medium leading-none text-[var(--ink-secondary)]"
-            >
-              {cell.notes.includes(d) ? d : ''}
-            </span>
-          ))}
+          {NOTE_DIGITS.map((d) => {
+            const hasNote = cell.notes.includes(d);
+            if (!hasNote) {
+              return <span key={d} />;
+            }
+            const isElim = hintElimDigits?.has(d) ?? false;
+            const isFocus = !isElim && (hintFocusDigits?.has(d) ?? false);
+            return (
+              <span
+                key={d}
+                data-hint-role={isElim ? 'eliminate' : isFocus ? 'focus' : undefined}
+                className={`tabular-nums rounded-[3px] px-0.5 text-[clamp(8px,1.25vh,10px)] leading-none ${
+                  isElim
+                    ? 'bg-[var(--hint-elim-bg)] font-semibold text-[var(--hint-elim-ink)] line-through'
+                    : isFocus
+                      ? 'bg-[var(--hint-focus-bg)] font-bold text-[var(--hint-focus-ink)]'
+                      : 'font-medium text-[var(--ink-secondary)]'
+                }`}
+              >
+                {d}
+              </span>
+            );
+          })}
         </span>
       ) : null}
     </button>

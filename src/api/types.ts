@@ -33,6 +33,7 @@ export type MenuActionId =
   | 'menu_redo'
   | 'menu_hint'
   | 'menu_toggle_notes'
+  | 'menu_auto_fill_notes'
   | 'menu_tab_play'
   | 'menu_tab_daily'
   | 'menu_tab_stats'
@@ -61,6 +62,12 @@ export type SolvingTechnique =
   | 'Swordfish'
   | 'ForcingChain';
 
+/** Candidate digit inside a specific cell highlighted by a Smart Hint. */
+export interface CandidateHighlight {
+  cell: number;
+  digit: number;
+}
+
 /** Smart Hint suggestion produced by the Rust human-technique solver. */
 export type HintSuggestion =
   | {
@@ -76,6 +83,8 @@ export type HintSuggestion =
       technique: SolvingTechnique;
       explanation: string;
       highlight_cells: number[];
+      focus_candidates?: CandidateHighlight[];
+      eliminate_candidates?: CandidateHighlight[];
     };
 
 /** Complete score breakdown for a live or completed Game. */

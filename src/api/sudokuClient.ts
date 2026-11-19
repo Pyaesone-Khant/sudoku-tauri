@@ -22,6 +22,8 @@ export interface SudokuClient {
   switchActiveSlot(slot: ActiveSlot): Promise<AppStateSnapshot>;
   placeDigit(cell: number, digit: number): Promise<AppStateSnapshot>;
   toggleNote(cell: number, digit: number): Promise<AppStateSnapshot>;
+  autoFillNotes(): Promise<AppStateSnapshot>;
+  toggleNotesBatch(cells: number[], digit: number): Promise<AppStateSnapshot>;
   eraseCell(cell: number): Promise<AppStateSnapshot>;
   undo(): Promise<AppStateSnapshot>;
   redo(): Promise<AppStateSnapshot>;
@@ -54,6 +56,9 @@ export const tauriSudokuClient: SudokuClient = {
     invoke<AppStateSnapshot>('place_digit', { cell, digit }),
   toggleNote: (cell, digit) =>
     invoke<AppStateSnapshot>('toggle_note', { cell, digit }),
+  autoFillNotes: () => invoke<AppStateSnapshot>('auto_fill_notes'),
+  toggleNotesBatch: (cells, digit) =>
+    invoke<AppStateSnapshot>('toggle_notes_batch', { cells, digit }),
   eraseCell: (cell) => invoke<AppStateSnapshot>('erase_cell', { cell }),
   undo: () => invoke<AppStateSnapshot>('undo'),
   redo: () => invoke<AppStateSnapshot>('redo'),

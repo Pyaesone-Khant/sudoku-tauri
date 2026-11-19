@@ -90,10 +90,14 @@ export function useKeyboardControls(enabled: boolean): void {
         return;
       }
 
-      // Notes mode toggle (N)
+      // Notes mode toggle (N) or Auto-Fill Notes (Shift+N)
       if (key === 'n' || key === 'N') {
         event.preventDefault();
-        actions.toggleNotesMode();
+        if (event.shiftKey) {
+          void actions.autoFillNotes();
+        } else {
+          actions.toggleNotesMode();
+        }
         return;
       }
 

@@ -34,6 +34,7 @@ export interface GameStateSlice {
   appState: AppStateSnapshot | null;
   game: GameSnapshot | null;
   selectedCell: number | null;
+  selectedCells: number[];
   notesMode: boolean;
   displaySolveTimeSecs: number;
   activeTab: AppTab;
@@ -51,7 +52,10 @@ export interface GameActionsSlice {
   openModal: (modal: ActiveModal) => void;
   closeModal: () => void;
   selectCell: (index: number | null) => void;
+  toggleSelectCell: (index: number) => void;
+  setSelectedCells: (indices: number[]) => void;
   toggleNotesMode: () => void;
+  autoFillNotes: () => Promise<void>;
   startStandardGame: (difficulty: Difficulty) => Promise<void>;
   importPuzzle: (raw: string) => Promise<string | null>;
   requestRestart: () => void;
@@ -183,7 +187,9 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
   mutedRef.current = muted;
 
   const [appState, setAppState] = useState<AppStateSnapshot | null>(null);
-  const [selectedCell, setSelectedCell] = useState<number | null>(null);
+  const [selectedCells, setSelectedCellsState] = useState<number[]>([]);
+  const selectedCell =
+    selectedCells.length > 0 ? (selectedCells[selectedCells.length - 1] ?? null) : null;
   const [notesMode, setNotesMode] = useState(false);
   const [activeTab, setActiveTabState] = useState<AppTab>('play');
   const [activeModal, setActiveModal] = useState<ActiveModal | null>(null);
@@ -312,6 +318,21 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     setActiveModal(modal);
   }, []);
 
+  const selectCell = useCallback((index: number | null) => {
+    setSelectedCellsState(index === null ? [] : [index]);
+  }, []);
+
+  const toggleSelectCell = useCallback((index: number) => {
+    setSelectedCellsState((prev) =>
+      prev.includes(index) ? prev.filter((cell) => cell !== index) : [...prev, index],
+    );
+  }, []);
+
+  const setSelectedCells = useCallback((indices: number[]) => {
+    const unique = Array.from(new Set(indices.filter((idx) => idx >= 0 && idx < 81)));
+    setSelectedCellsState(unique);
+  }, []);
+
   const closeModal = useCallback(() => {
     setActiveModal(null);
   }, []);
@@ -320,7 +341,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     async (difficulty: Difficulty) => {
       setActiveModal(null);
       await runMutation(() => client.startStandardGame(difficulty));
-      setSelectedCell(null);
+      selectCell(null);
       setNotesMode(false);
       setActiveTabState('play');
     },
@@ -335,7 +356,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         await flushElapsedTime();
         const snapshot = await client.importPuzzle(raw);
         applySnapshot(snapshot);
-        setSelectedCell(null);
+        selectCell(null);
         setNotesMode(false);
         setActiveModal(null);
         setActiveTabState('play');
@@ -352,10 +373,10 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
   const restartGame = useCallback(async () => {
     setActiveModal(null);
     await runMutation(() => client.restartGame());
-    setSelectedCell(null);
+    selectCell(null);
     setNotesMode(false);
     setActiveTabState('play');
-  }, [client, runMutation]);
+  }, [client, runMutation, selectCell]);
 
   const requestRestart = useCallback(() => {
     if (!game || (game.status !== 'Active' && game.status !== 'Paused')) {
@@ -372,25 +393,40 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     async (isoDate: string) => {
       setActiveModal(null);
       await runMutation(() => client.openDailyChallenge(isoDate));
-      setSelectedCell(null);
+      selectCell(null);
       setNotesMode(false);
       setActiveTabState('play');
     },
-    [client, runMutation],
+    [client, runMutation, selectCell],
   );
 
   const switchActiveSlot = useCallback(
     async (slot: ActiveSlot) => {
       await runMutation(() => client.switchActiveSlot(slot));
-      setSelectedCell(null);
+      selectCell(null);
       setActiveTabState('play');
     },
-    [client, runMutation],
+    [client, runMutation, selectCell],
   );
 
   const enterDigit = useCallback(
     async (digit: number, forceNote = false) => {
-      if (selectedCell === null || !game || game.status !== 'Active') {
+      if (!game || game.status !== 'Active') {
+        return;
+      }
+      if (selectedCells.length > 1) {
+        const hasEditableEmpty = selectedCells.some((idx) => {
+          const cell = game.cells[idx];
+          return cell && !cell.is_given && cell.value === null;
+        });
+        if (!hasEditableEmpty) {
+          return;
+        }
+        playSoundCue('note', mutedRef.current);
+        await runMutation(() => client.toggleNotesBatch(selectedCells, digit));
+        return;
+      }
+      if (selectedCell === null) {
         return;
       }
       const target = game.cells[selectedCell];
@@ -408,8 +444,16 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         await runMutation(() => client.placeDigit(selectedCell, digit));
       }
     },
-    [client, game, notesMode, runMutation, selectedCell],
+    [client, game, notesMode, runMutation, selectedCell, selectedCells],
   );
+
+  const autoFillNotes = useCallback(async () => {
+    if (!game || game.status !== 'Active') {
+      return;
+    }
+    playSoundCue('note', mutedRef.current);
+    await runMutation(() => client.autoFillNotes());
+  }, [client, game, runMutation]);
 
   const eraseSelected = useCallback(async () => {
     if (selectedCell === null || !game || game.status !== 'Active') {
@@ -446,7 +490,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
       await flushElapsedTime();
       const response = await client.requestHint();
       applySnapshot(response.state);
-      setSelectedCell(response.hint.cell);
+      selectCell(response.hint.cell);
       playSoundCue('hint', mutedRef.current);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : String(err));
@@ -534,6 +578,9 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         case 'menu_toggle_notes':
           toggleNotesMode();
           break;
+        case 'menu_auto_fill_notes':
+          void autoFillNotes();
+          break;
         case 'menu_tab_play':
           setActiveTab('play');
           break;
@@ -550,6 +597,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     },
     [
       appState,
+      autoFillNotes,
       game?.status,
       openDailyChallenge,
       pauseGame,
@@ -650,6 +698,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         appState,
         game,
         selectedCell,
+        selectedCells,
         notesMode,
         displaySolveTimeSecs,
         activeTab,
@@ -662,8 +711,11 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         setActiveTab,
         openModal,
         closeModal,
-        selectCell: setSelectedCell,
+        selectCell,
+        toggleSelectCell,
+        setSelectedCells,
         toggleNotesMode,
+        autoFillNotes,
         startStandardGame,
         importPuzzle,
         requestRestart,
@@ -693,6 +745,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
       activeTab,
       appState,
       applyHint,
+      autoFillNotes,
       celebratingCells,
       celebratingDigit,
       clearError,
@@ -717,11 +770,15 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
       requestRestart,
       restartGame,
       resumeGame,
+      selectCell,
       selectedCell,
+      selectedCells,
       setActiveTab,
+      setSelectedCells,
       startStandardGame,
       switchActiveSlot,
       toggleNotesMode,
+      toggleSelectCell,
       undo,
     ],
   );

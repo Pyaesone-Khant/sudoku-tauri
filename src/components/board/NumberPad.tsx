@@ -31,13 +31,15 @@ const MICRO_SPARKS: readonly MicroSpark[] = [
  */
 export function NumberPad() {
   const { state, actions, meta } = useGame();
-  const { game, selectedCell, notesMode, celebratingDigit } = state;
+  const { game, selectedCell, selectedCells, notesMode, celebratingDigit } = state;
 
   if (!game) {
     return null;
   }
 
-  const disabled = game.status !== 'Active' || selectedCell === null || meta.isBusy;
+  const isMultiSelect = selectedCells.length > 1;
+  const disabled =
+    game.status !== 'Active' || (selectedCell === null && !isMultiSelect) || meta.isBusy;
 
   return (
     <div className="grid grid-cols-3 gap-2" aria-label="Number pad">
@@ -54,8 +56,12 @@ export function NumberPad() {
             disabled={disabled}
             data-celebrating={isCelebrating ? 'true' : undefined}
             onClick={(event) => void actions.enterDigit(digit, event.shiftKey)}
-            title="Click to place digit · Shift+Click to toggle Note"
-            aria-label={`Enter ${digit}${notesMode ? ' as Note' : ''}, ${
+            title={
+              isMultiSelect
+                ? 'Batch-toggle Note across selected cells'
+                : 'Click to place digit · Shift+Click to toggle Note'
+            }
+            aria-label={`Enter ${digit}${notesMode || isMultiSelect ? ' as Note' : ''}, ${
               completed ? 'all 9 placed' : `${remaining} remaining`
             }`}
             className={`relative flex h-12 flex-col items-center justify-center overflow-visible rounded-xl border transition-all disabled:cursor-not-allowed ${

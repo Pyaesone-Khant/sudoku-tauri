@@ -32,6 +32,10 @@ export interface ThemeTokens {
   '--cell-same-digit': string;
   '--cell-hint': string;
   '--cell-mistake-bg': string;
+  '--hint-focus-bg': string;
+  '--hint-focus-ink': string;
+  '--hint-elim-bg': string;
+  '--hint-elim-ink': string;
   '--ink-mistake': string;
   '--ink-success': string;
   '--ink-gold': string;
@@ -65,6 +69,10 @@ export const LIGHT_THEME: ThemeTokens = {
   '--cell-same-digit': '#dceafb',
   '--cell-hint': '#e5f5ec',
   '--cell-mistake-bg': '#fdeceb',
+  '--hint-focus-bg': '#c6edd6',
+  '--hint-focus-ink': '#126138',
+  '--hint-elim-bg': '#fad6d3',
+  '--hint-elim-ink': '#b91c1c',
   '--ink-mistake': '#d93025',
   '--ink-success': '#1b7f4b',
   '--ink-gold': '#b57300',
@@ -98,6 +106,10 @@ export const DARK_THEME: ThemeTokens = {
   '--cell-same-digit': '#243957',
   '--cell-hint': '#1e372a',
   '--cell-mistake-bg': '#3f2224',
+  '--hint-focus-bg': '#225238',
+  '--hint-focus-ink': '#6ee7a8',
+  '--hint-elim-bg': '#572429',
+  '--hint-elim-ink': '#ff8a80',
   '--ink-mistake': '#ff6961',
   '--ink-success': '#4cd987',
   '--ink-gold': '#f5b942',

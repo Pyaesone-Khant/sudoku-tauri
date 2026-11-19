@@ -134,6 +134,34 @@ function createMockClient(initial: AppStateSnapshot): SudokuClient {
       };
       return current;
     }),
+    autoFillNotes: vi.fn(async () => {
+      const cells = (current.current_game?.cells ?? buildCells()).map((c) =>
+        c.is_given || c.value !== null ? c : { ...c, notes: [1, 2, 3] },
+      );
+      current = {
+        ...current,
+        current_game: buildGame({ ...current.current_game, cells, can_undo: true }),
+      };
+      return current;
+    }),
+    toggleNotesBatch: vi.fn(async (targetCells: number[], digit: number) => {
+      const targetSet = new Set(targetCells);
+      const cells = (current.current_game?.cells ?? buildCells()).map((c) => {
+        if (!targetSet.has(c.index) || c.is_given || c.value !== null) {
+          return c;
+        }
+        const has = c.notes.includes(digit);
+        return {
+          ...c,
+          notes: has ? c.notes.filter((d) => d !== digit) : [...c.notes, digit],
+        };
+      });
+      current = {
+        ...current,
+        current_game: buildGame({ ...current.current_game, cells, can_undo: true }),
+      };
+      return current;
+    }),
     eraseCell: vi.fn(async () => current),
     undo: vi.fn(async () => current),
     redo: vi.fn(async () => current),
@@ -663,5 +691,95 @@ describe('Sudoku Play View', () => {
     } finally {
       document.removeEventListener('mousedown', documentMouseDown);
     }
+  });
+
+  it('auto-fills Notes via Auto-Notes CTA and Shift+N shortcut', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame(),
+      has_in_progress_standard: true,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    await user.click(await screen.findByRole('button', { name: 'Auto-Notes' }));
+    expect(client.autoFillNotes).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Shift>}N{/Shift}');
+    expect(client.autoFillNotes).toHaveBeenCalledTimes(2);
+  });
+
+  it('supports Shift+Click multi-cell selection for batch Note toggling', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame(),
+      has_in_progress_standard: true,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    const cell1 = await screen.findByRole('button', { name: /Row 1, Column 2, empty/i });
+    const cell2 = screen.getByRole('button', { name: /Row 1, Column 3, empty/i });
+
+    await user.click(cell1);
+    await user.keyboard('{Shift>}');
+    await user.click(cell2);
+    await user.keyboard('{/Shift}');
+
+    expect(cell1).toHaveAttribute('aria-pressed', 'true');
+    expect(cell2).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /Enter 7/i }));
+    expect(client.toggleNotesBatch).toHaveBeenCalledWith([1, 2], 7);
+  });
+
+  it('highlights focus and elimination candidates inside Notes when Smart Hint is active', async () => {
+    const cells = buildCells([
+      {},
+      { index: 1, notes: [3, 6] },
+      { index: 2, notes: [3, 6] },
+      { index: 3, notes: [3, 9] },
+    ]);
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame({
+        cells,
+        active_hint: {
+          kind: 'PlaceDigit',
+          cell: 4,
+          digit: 9,
+          technique: 'NakedPair',
+          explanation: 'Naked Pair: eliminating candidates unlocks 9.',
+          highlight_cells: [1, 2, 4],
+          focus_candidates: [
+            { cell: 1, digit: 3 },
+            { cell: 1, digit: 6 },
+            { cell: 2, digit: 3 },
+            { cell: 2, digit: 6 },
+          ],
+          eliminate_candidates: [{ cell: 3, digit: 3 }],
+        },
+      }),
+      has_in_progress_standard: true,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+    const pairCell = await screen.findByRole('button', { name: /Row 1, Column 2/i });
+    const elimCell = screen.getByRole('button', { name: /Row 1, Column 4/i });
+
+    const focusMarks = pairCell.querySelectorAll('[data-hint-role="focus"]');
+    expect(Array.from(focusMarks).map((el) => el.textContent)).toEqual(['3', '6']);
+
+    const elimMarks = elimCell.querySelectorAll('[data-hint-role="eliminate"]');
+    expect(Array.from(elimMarks).map((el) => el.textContent)).toEqual(['3']);
   });
 });

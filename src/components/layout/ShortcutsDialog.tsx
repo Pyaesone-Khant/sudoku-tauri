@@ -7,13 +7,15 @@ interface ShortcutsDialogProps {
 
 const NAVIGATION_SHORTCUTS = [
   { keys: '↑ ↓ ← → / WASD', label: 'Move selected cell' },
-  { keys: '1 – 9', label: 'Place digit (or Note when Notes mode is on)' },
+  { keys: '⌘/⇧ + Click or Drag', label: 'Select multiple cells for batch Notes' },
+  { keys: '1 – 9', label: 'Place digit (or batch Note when multi-selected)' },
   { keys: '⇧ + 1 – 9 / ⇧ + Click', label: 'Quick-toggle a Note' },
   { keys: '⌫ / Delete / 0', label: 'Erase digit or Notes' },
 ] as const;
 
 const ACTION_SHORTCUTS = [
   { keys: 'N', label: 'Toggle Notes mode' },
+  { keys: '⇧N', label: 'Auto-fill legal candidate Notes' },
   { keys: 'H', label: 'Smart Hint' },
   { keys: 'P', label: 'Pause / Resume' },
   { keys: '⌘Z / ⌘⇧Z', label: 'Undo / Redo move' },

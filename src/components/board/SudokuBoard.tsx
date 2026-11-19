@@ -1,15 +1,49 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { Play } from 'lucide-react';
+import type { CandidateHighlight } from '../../api/types';
 import { useGame } from '../../context/GameProvider';
 import { CTA_PRIMARY } from '../ui/cta';
 import { BoardCell } from './BoardCell';
 
+function groupCandidatesByCell(
+  list: CandidateHighlight[] | undefined,
+): Map<number, ReadonlySet<number>> {
+  const map = new Map<number, Set<number>>();
+  if (!list) {
+    return map;
+  }
+  for (const item of list) {
+    let set = map.get(item.cell);
+    if (!set) {
+      set = new Set<number>();
+      map.set(item.cell, set);
+    }
+    set.add(item.digit);
+  }
+  return map;
+}
+
 /**
- * 9x9 Sudoku board with crisp 3x3 box boundaries, smart highlights, and frosted Pause veil.
+ * 9x9 Sudoku board with crisp 3x3 box boundaries, multi-cell selection,
+ * Smart Hint candidate highlights, and frosted Pause veil.
  */
 export function SudokuBoard() {
   const { state, actions } = useGame();
-  const { game, selectedCell, celebratingCells } = state;
+  const { game, selectedCell, selectedCells, celebratingCells } = state;
+
+  const isDraggingRef = useRef(false);
+  const didDragRef = useRef(false);
+  const draggedCellsRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const endDrag = () => {
+      isDraggingRef.current = false;
+    };
+    window.addEventListener('mouseup', endDrag);
+    return () => window.removeEventListener('mouseup', endDrag);
+  }, []);
+
+  const selectedSet = useMemo(() => new Set(selectedCells), [selectedCells]);
 
   const hintHighlightSet = useMemo(() => {
     const set = new Set<number>();
@@ -22,17 +56,74 @@ export function SudokuBoard() {
     return set;
   }, [game?.active_hint]);
 
+  const hintFocusMap = useMemo(() => {
+    const hint = game?.active_hint;
+    return hint?.kind === 'PlaceDigit' ? groupCandidatesByCell(hint.focus_candidates) : new Map();
+  }, [game?.active_hint]);
+
+  const hintElimMap = useMemo(() => {
+    const hint = game?.active_hint;
+    return hint?.kind === 'PlaceDigit'
+      ? groupCandidatesByCell(hint.eliminate_candidates)
+      : new Map();
+  }, [game?.active_hint]);
+
+  const handleCellMouseDown = useCallback(
+    (index: number, event: MouseEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
+        isDraggingRef.current = false;
+        return;
+      }
+      isDraggingRef.current = true;
+      didDragRef.current = false;
+      draggedCellsRef.current = [index];
+    },
+    [],
+  );
+
+  const handleCellMouseEnter = useCallback(
+    (index: number) => {
+      if (!isDraggingRef.current) {
+        return;
+      }
+      if (!draggedCellsRef.current.includes(index)) {
+        draggedCellsRef.current = [...draggedCellsRef.current, index];
+        didDragRef.current = true;
+        actions.setSelectedCells(draggedCellsRef.current);
+      }
+    },
+    [actions],
+  );
+
+  const handleCellClick = useCallback(
+    (index: number, event: MouseEvent<HTMLButtonElement>) => {
+      if (didDragRef.current) {
+        didDragRef.current = false;
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.shiftKey) {
+        actions.toggleSelectCell(index);
+      } else {
+        actions.selectCell(index);
+      }
+    },
+    [actions],
+  );
+
   if (!game) {
     return null;
   }
 
   const isPaused = game.status === 'Paused';
-  const selectedRow = selectedCell !== null ? Math.floor(selectedCell / 9) : -1;
-  const selectedCol = selectedCell !== null ? selectedCell % 9 : -1;
+  const singleMode = selectedCells.length <= 1;
+  const selectedRow = singleMode && selectedCell !== null ? Math.floor(selectedCell / 9) : -1;
+  const selectedCol = singleMode && selectedCell !== null ? selectedCell % 9 : -1;
   const selectedBox =
-    selectedCell !== null ? Math.floor(selectedRow / 3) * 3 + Math.floor(selectedCol / 3) : -1;
+    singleMode && selectedCell !== null
+      ? Math.floor(selectedRow / 3) * 3 + Math.floor(selectedCol / 3)
+      : -1;
   const selectedDigit =
-    selectedCell !== null ? (game.cells[selectedCell]?.value ?? null) : null;
+    singleMode && selectedCell !== null ? (game.cells[selectedCell]?.value ?? null) : null;
   const hintTargetCell = game.active_hint ? game.active_hint.cell : -1;
 
   return (
@@ -46,13 +137,15 @@ export function SudokuBoard() {
           const r = Math.floor(cell.index / 9);
           const c = cell.index % 9;
           const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-          const isSelected = cell.index === selectedCell;
+          const isSelected = selectedSet.has(cell.index);
           const isPeer =
             !isSelected &&
+            singleMode &&
             selectedCell !== null &&
             (r === selectedRow || c === selectedCol || b === selectedBox);
           const isSameDigit =
             !isSelected &&
+            singleMode &&
             selectedDigit !== null &&
             cell.value === selectedDigit;
 
@@ -65,9 +158,13 @@ export function SudokuBoard() {
               isSameDigit={isSameDigit}
               isHintTarget={cell.index === hintTargetCell}
               isHintHighlight={hintHighlightSet.has(cell.index)}
+              hintFocusDigits={hintFocusMap.get(cell.index)}
+              hintElimDigits={hintElimMap.get(cell.index)}
               isCelebrating={!isPaused && celebratingCells.has(cell.index)}
               isObscured={isPaused}
-              onSelect={actions.selectCell}
+              onCellClick={handleCellClick}
+              onCellMouseDown={handleCellMouseDown}
+              onCellMouseEnter={handleCellMouseEnter}
             />
           );
         })}

@@ -1,9 +1,9 @@
-import { Eraser, Lightbulb, Pencil, Redo2, Undo2 } from 'lucide-react';
+import { Eraser, Lightbulb, Pencil, Redo2, Sparkles, Undo2 } from 'lucide-react';
 import { useGame } from '../../context/GameProvider';
 
 /**
  * Two-tier solving tools:
- * 1) Quiet ghost edit strip (`Undo`, `Redo`, `Erase`)
+ * 1) Quiet ghost edit strip (`Undo`, `Redo`, `Erase`, `Auto-Notes`)
  * 2) Prominent solving-aid pills (`Notes` toggle, `Hint`)
  */
 export function ControlBar() {
@@ -18,12 +18,12 @@ export function ControlBar() {
   const disabledMove = !isActive || meta.isBusy;
 
   const ghostBtn =
-    'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-control)] hover:text-[var(--ink-primary)] disabled:cursor-not-allowed disabled:opacity-35';
+    'flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-control)] hover:text-[var(--ink-primary)] disabled:cursor-not-allowed disabled:opacity-35';
 
   return (
     <div className="flex flex-col gap-2">
       {/* Row 1: Quiet edit tools without heavy borders */}
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--surface-subtle)]/75 p-1">
+      <div className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--surface-subtle)]/75 p-1">
         <button
           type="button"
           disabled={disabledMove || !game.can_undo}
@@ -55,6 +55,18 @@ export function ControlBar() {
         >
           <Eraser className="h-3.5 w-3.5" />
           Erase
+        </button>
+
+        <button
+          type="button"
+          disabled={disabledMove}
+          onClick={() => void actions.autoFillNotes()}
+          title="Auto-Fill Notes (⇧N)"
+          aria-label="Auto-Notes"
+          className={ghostBtn}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Auto
         </button>
       </div>
 
