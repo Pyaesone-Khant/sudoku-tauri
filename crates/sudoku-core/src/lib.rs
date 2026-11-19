@@ -25,8 +25,8 @@ pub use ports::{
 pub use scoring::{compute_score_breakdown, compute_time_bonus, ScoreBreakdown};
 pub use service::{AppStateSnapshot, SudokuApp};
 pub use solver::{
-    compute_smart_hint, generate_complete_grid, grade_puzzle, solve_unique, HintSuggestion,
-    SolutionCount, SolvingTechnique,
+    compute_smart_hint, generate_complete_grid, grade_puzzle, solve_unique, CandidateHighlight,
+    HintSuggestion, SolutionCount, SolvingTechnique,
 };
 pub use stats::{
     CompletedGameRecord, DailyCalendarDay, DailyCalendarMonth, DailyDayState, DifficultyStats,

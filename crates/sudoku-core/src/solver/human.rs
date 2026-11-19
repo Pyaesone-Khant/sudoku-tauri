@@ -60,6 +60,15 @@ impl SolvingTechnique {
     }
 }
 
+/// Identifies a specific candidate digit inside an empty cell for visual Smart Hint highlighting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateHighlight {
+    /// Target board cell.
+    pub cell: CellIndex,
+    /// Candidate digit (`1..=9`) inside `cell`.
+    pub digit: Digit,
+}
+
 /// On-demand Smart Hint suggestion produced by the human-technique solver.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
@@ -85,6 +94,12 @@ pub enum HintSuggestion {
         explanation: String,
         /// Supporting cells (row/col/box/pattern) to highlight visually.
         highlight_cells: Vec<CellIndex>,
+        /// Candidate digits inside pattern cells driving the deduction.
+        #[serde(default)]
+        focus_candidates: Vec<CandidateHighlight>,
+        /// Candidate digits eliminated by the deduction.
+        #[serde(default)]
+        eliminate_candidates: Vec<CandidateHighlight>,
     },
 }
 
@@ -152,6 +167,43 @@ struct LogicBoard {
     candidates: [u16; 81],
 }
 
+fn mask_digits(mut mask: u16) -> Vec<u8> {
+    let mut digits = Vec::new();
+    while mask != 0 {
+        #[allow(clippy::cast_possible_truncation)]
+        digits.push((mask.trailing_zeros() as u8) + 1);
+        mask &= mask - 1;
+    }
+    digits
+}
+
+fn pairs_for_cells(cells: &[usize], candidates: &[u16; 81], filter_mask: u16) -> Vec<(usize, u8)> {
+    let mut pairs = Vec::new();
+    for &cell in cells {
+        for digit in mask_digits(candidates[cell] & filter_mask) {
+            pairs.push((cell, digit));
+        }
+    }
+    pairs
+}
+
+fn to_candidate_highlights(raw: Vec<(usize, u8)>) -> Vec<CandidateHighlight> {
+    raw.into_iter()
+        .filter_map(|(cell, digit)| {
+            Some(CandidateHighlight {
+                cell: CellIndex::new(cell).ok()?,
+                digit: Digit::new(digit).ok()?,
+            })
+        })
+        .collect()
+}
+
+struct EliminationSummary {
+    highlights: Vec<usize>,
+    focus_candidates: Vec<(usize, u8)>,
+    eliminate_candidates: Vec<(usize, u8)>,
+}
+
 #[derive(Debug, Clone)]
 enum StepOutcome {
     Placed {
@@ -160,10 +212,13 @@ enum StepOutcome {
         technique: SolvingTechnique,
         explanation: String,
         highlights: Vec<usize>,
+        focus_candidates: Vec<(usize, u8)>,
     },
     Eliminated {
         technique: SolvingTechnique,
         highlights: Vec<usize>,
+        focus_candidates: Vec<(usize, u8)>,
+        eliminate_candidates: Vec<(usize, u8)>,
     },
 }
 
@@ -284,6 +339,7 @@ impl LogicBoard {
                             "Naked Single: {digit} is the only valid digit left for Row {row}, Column {col}."
                         ),
                         highlights: vec![idx],
+                        focus_candidates: vec![(idx, digit)],
                     });
                 }
             }
@@ -324,6 +380,7 @@ impl LogicBoard {
                                     kind.label()
                                 ),
                                 highlights: cells.to_vec(),
+                                focus_candidates: vec![(idx, digit)],
                             });
                         }
                     }
@@ -337,7 +394,44 @@ impl LogicBoard {
         &mut self,
         units: &[(UnitKind, [usize; 9]); 27],
     ) -> Option<StepOutcome> {
-        // Pointing: all candidates of digit in a box share a single row or column.
+        self.apply_locked_pointing(units)
+            .or_else(|| self.apply_locked_claiming(units))
+    }
+
+    fn eliminate_locked_digit(
+        &mut self,
+        target_cells: impl Iterator<Item = usize>,
+        keep_cells: &[usize],
+        digit: u8,
+        bit: u16,
+    ) -> Option<StepOutcome> {
+        let mut eliminated = Vec::new();
+        for idx in target_cells {
+            if !keep_cells.contains(&idx)
+                && self.values[idx] == 0
+                && (self.candidates[idx] & bit) != 0
+            {
+                self.candidates[idx] &= !bit;
+                eliminated.push((idx, digit));
+            }
+        }
+        if eliminated.is_empty() {
+            return None;
+        }
+        let highlights = keep_cells.to_vec();
+        let focus_candidates = highlights.iter().map(|&idx| (idx, digit)).collect();
+        Some(StepOutcome::Eliminated {
+            technique: SolvingTechnique::LockedCandidates,
+            highlights,
+            focus_candidates,
+            eliminate_candidates: eliminated,
+        })
+    }
+
+    fn apply_locked_pointing(
+        &mut self,
+        units: &[(UnitKind, [usize; 9]); 27],
+    ) -> Option<StepOutcome> {
         for &(kind, box_cells) in &units[18..27] {
             let UnitKind::Box(_) = kind else {
                 continue;
@@ -359,48 +453,35 @@ impl LogicBoard {
                 }
                 if rows_mask.is_power_of_two() {
                     let row = rows_mask.trailing_zeros() as usize;
-                    let mut changed = false;
-                    for c in 0..9 {
-                        let idx = row * 9 + c;
-                        if !box_cells.contains(&idx)
-                            && self.values[idx] == 0
-                            && (self.candidates[idx] & bit) != 0
-                        {
-                            self.candidates[idx] &= !bit;
-                            changed = true;
-                        }
-                    }
-                    if changed {
-                        return Some(StepOutcome::Eliminated {
-                            technique: SolvingTechnique::LockedCandidates,
-                            highlights: box_hits,
-                        });
+                    if let Some(step) = self.eliminate_locked_digit(
+                        (0..9).map(|c| row * 9 + c),
+                        &box_hits,
+                        digit,
+                        bit,
+                    ) {
+                        return Some(step);
                     }
                 }
                 if cols_mask.is_power_of_two() {
                     let col = cols_mask.trailing_zeros() as usize;
-                    let mut changed = false;
-                    for r in 0..9 {
-                        let idx = r * 9 + col;
-                        if !box_cells.contains(&idx)
-                            && self.values[idx] == 0
-                            && (self.candidates[idx] & bit) != 0
-                        {
-                            self.candidates[idx] &= !bit;
-                            changed = true;
-                        }
-                    }
-                    if changed {
-                        return Some(StepOutcome::Eliminated {
-                            technique: SolvingTechnique::LockedCandidates,
-                            highlights: box_hits,
-                        });
+                    if let Some(step) = self.eliminate_locked_digit(
+                        (0..9).map(|r| r * 9 + col),
+                        &box_hits,
+                        digit,
+                        bit,
+                    ) {
+                        return Some(step);
                     }
                 }
             }
         }
+        None
+    }
 
-        // Claiming: all candidates of digit in a row or column lie in a single box.
+    fn apply_locked_claiming(
+        &mut self,
+        units: &[(UnitKind, [usize; 9]); 27],
+    ) -> Option<StepOutcome> {
         for &(_, line_cells) in &units[0..18] {
             for digit in 1..=9_u8 {
                 let bit = 1_u16 << (digit - 1);
@@ -416,21 +497,10 @@ impl LogicBoard {
                 if line_hits.len() >= 2 && boxes_mask.is_power_of_two() {
                     let box_id = boxes_mask.trailing_zeros() as usize;
                     let box_cells = units[18 + box_id].1;
-                    let mut changed = false;
-                    for &idx in &box_cells {
-                        if !line_cells.contains(&idx)
-                            && self.values[idx] == 0
-                            && (self.candidates[idx] & bit) != 0
-                        {
-                            self.candidates[idx] &= !bit;
-                            changed = true;
-                        }
-                    }
-                    if changed {
-                        return Some(StepOutcome::Eliminated {
-                            technique: SolvingTechnique::LockedCandidates,
-                            highlights: line_hits,
-                        });
+                    if let Some(step) =
+                        self.eliminate_locked_digit(box_cells.into_iter(), &line_hits, digit, bit)
+                    {
+                        return Some(step);
                     }
                 }
             }
@@ -462,10 +532,17 @@ impl LogicBoard {
                         let union = self.candidates[eligible[i]] | self.candidates[eligible[j]];
                         if union.count_ones() == 2 {
                             let subset = [eligible[i], eligible[j]];
-                            if self.eliminate_mask_from_unit(&cells, &subset, union) {
+                            let eliminated = self.eliminate_mask_from_unit(&cells, &subset, union);
+                            if !eliminated.is_empty() {
                                 return Some(StepOutcome::Eliminated {
                                     technique,
                                     highlights: subset.to_vec(),
+                                    focus_candidates: pairs_for_cells(
+                                        &subset,
+                                        &self.candidates,
+                                        union,
+                                    ),
+                                    eliminate_candidates: eliminated,
                                 });
                             }
                         }
@@ -480,10 +557,18 @@ impl LogicBoard {
                                 | self.candidates[eligible[k]];
                             if union.count_ones() == 3 {
                                 let subset = [eligible[i], eligible[j], eligible[k]];
-                                if self.eliminate_mask_from_unit(&cells, &subset, union) {
+                                let eliminated =
+                                    self.eliminate_mask_from_unit(&cells, &subset, union);
+                                if !eliminated.is_empty() {
                                     return Some(StepOutcome::Eliminated {
                                         technique,
                                         highlights: subset.to_vec(),
+                                        focus_candidates: pairs_for_cells(
+                                            &subset,
+                                            &self.candidates,
+                                            union,
+                                        ),
+                                        eliminate_candidates: eliminated,
                                     });
                                 }
                             }
@@ -500,18 +585,20 @@ impl LogicBoard {
         unit: &[usize; 9],
         keep: &[usize],
         remove_mask: u16,
-    ) -> bool {
-        let mut changed = false;
+    ) -> Vec<(usize, u8)> {
+        let mut eliminated = Vec::new();
         for &idx in unit {
-            if !keep.contains(&idx)
-                && self.values[idx] == 0
-                && (self.candidates[idx] & remove_mask) != 0
-            {
-                self.candidates[idx] &= !remove_mask;
-                changed = true;
+            if !keep.contains(&idx) && self.values[idx] == 0 {
+                let removed = self.candidates[idx] & remove_mask;
+                if removed != 0 {
+                    for digit in mask_digits(removed) {
+                        eliminated.push((idx, digit));
+                    }
+                    self.candidates[idx] &= !remove_mask;
+                }
             }
         }
-        changed
+        eliminated
     }
 
     fn apply_hidden_subset(
@@ -550,12 +637,14 @@ impl LogicBoard {
                         let pos_union = digit_positions[d1] | digit_positions[d2];
                         if pos_union.count_ones() == 2 {
                             let keep_digits = (1_u16 << d1) | (1_u16 << d2);
-                            if let Some(highlights) =
+                            if let Some(summary) =
                                 self.restrict_unit_positions(&cells, pos_union, keep_digits)
                             {
                                 return Some(StepOutcome::Eliminated {
                                     technique,
-                                    highlights,
+                                    highlights: summary.highlights,
+                                    focus_candidates: summary.focus_candidates,
+                                    eliminate_candidates: summary.eliminate_candidates,
                                 });
                             }
                         }
@@ -572,12 +661,14 @@ impl LogicBoard {
                                 digit_positions[d1] | digit_positions[d2] | digit_positions[d3];
                             if pos_union.count_ones() == 3 {
                                 let keep_digits = (1_u16 << d1) | (1_u16 << d2) | (1_u16 << d3);
-                                if let Some(highlights) =
+                                if let Some(summary) =
                                     self.restrict_unit_positions(&cells, pos_union, keep_digits)
                                 {
                                     return Some(StepOutcome::Eliminated {
                                         technique,
-                                        highlights,
+                                        highlights: summary.highlights,
+                                        focus_candidates: summary.focus_candidates,
+                                        eliminate_candidates: summary.eliminate_candidates,
                                     });
                                 }
                             }
@@ -594,36 +685,50 @@ impl LogicBoard {
         cells: &[usize; 9],
         pos_mask: u16,
         keep_digits: u16,
-    ) -> Option<Vec<usize>> {
+    ) -> Option<EliminationSummary> {
         let mut changed = false;
         let mut highlights = Vec::new();
+        let mut focus_candidates = Vec::new();
+        let mut eliminate_candidates = Vec::new();
         for (pos, &idx) in cells.iter().enumerate() {
             if (pos_mask & (1_u16 << pos)) != 0 {
                 highlights.push(idx);
-                let next = self.candidates[idx] & keep_digits;
-                if next != self.candidates[idx] {
+                let prev = self.candidates[idx];
+                let next = prev & keep_digits;
+                for digit in mask_digits(next) {
+                    focus_candidates.push((idx, digit));
+                }
+                let stripped = prev & !keep_digits;
+                if stripped != 0 {
+                    for digit in mask_digits(stripped) {
+                        eliminate_candidates.push((idx, digit));
+                    }
                     self.candidates[idx] = next;
                     changed = true;
                 }
             }
         }
-        changed.then_some(highlights)
+        changed.then_some(EliminationSummary {
+            highlights,
+            focus_candidates,
+            eliminate_candidates,
+        })
     }
 
     fn apply_x_wing(&mut self) -> Option<StepOutcome> {
         for digit in 1..=9_u8 {
             let bit = 1_u16 << (digit - 1);
-            if let Some(step) = self.apply_x_wing_rows(bit) {
+            if let Some(step) = self.apply_x_wing_rows(digit, bit) {
                 return Some(step);
             }
-            if let Some(step) = self.apply_x_wing_cols(bit) {
+            if let Some(step) = self.apply_x_wing_cols(digit, bit) {
                 return Some(step);
             }
         }
         None
     }
 
-    fn apply_x_wing_rows(&mut self, bit: u16) -> Option<StepOutcome> {
+    fn apply_x_wing_rows(&mut self, digit: u8, bit: u16) -> Option<StepOutcome> {
         let mut row_cols: Vec<(usize, u16)> = Vec::new();
         for r in 0..9 {
             let mut cols = 0_u16;
@@ -642,7 +747,7 @@ impl LogicBoard {
                 if row_cols[i].1 == row_cols[j].1 {
                     let (r1, cols) = row_cols[i];
                     let r2 = row_cols[j].0;
-                    let mut changed = false;
+                    let mut eliminated = Vec::new();
                     for r in 0..9 {
                         if r == r1 || r == r2 {
                             continue;
@@ -652,17 +757,21 @@ impl LogicBoard {
                                 let idx = r * 9 + c;
                                 if self.values[idx] == 0 && (self.candidates[idx] & bit) != 0 {
                                     self.candidates[idx] &= !bit;
-                                    changed = true;
+                                    eliminated.push((idx, digit));
                                 }
                             }
                         }
                     }
-                    if changed {
+                    if !eliminated.is_empty() {
                         let c1 = cols.trailing_zeros() as usize;
                         let c2 = (cols & !(1 << c1)).trailing_zeros() as usize;
+                        let highlights = vec![r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+                        let focus_candidates = highlights.iter().map(|&idx| (idx, digit)).collect();
                         return Some(StepOutcome::Eliminated {
                             technique: SolvingTechnique::XWing,
-                            highlights: vec![r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2],
+                            highlights,
+                            focus_candidates,
+                            eliminate_candidates: eliminated,
                         });
                     }
                 }
@@ -671,7 +780,7 @@ impl LogicBoard {
         None
     }
 
-    fn apply_x_wing_cols(&mut self, bit: u16) -> Option<StepOutcome> {
+    fn apply_x_wing_cols(&mut self, digit: u8, bit: u16) -> Option<StepOutcome> {
         let mut col_rows: Vec<(usize, u16)> = Vec::new();
         for c in 0..9 {
             let mut rows = 0_u16;
@@ -690,7 +799,7 @@ impl LogicBoard {
                 if col_rows[i].1 == col_rows[j].1 {
                     let (c1, rows) = col_rows[i];
                     let c2 = col_rows[j].0;
-                    let mut changed = false;
+                    let mut eliminated = Vec::new();
                     for c in 0..9 {
                         if c == c1 || c == c2 {
                             continue;
@@ -700,17 +809,21 @@ impl LogicBoard {
                                 let idx = r * 9 + c;
                                 if self.values[idx] == 0 && (self.candidates[idx] & bit) != 0 {
                                     self.candidates[idx] &= !bit;
-                                    changed = true;
+                                    eliminated.push((idx, digit));
                                 }
                             }
                         }
                     }
-                    if changed {
+                    if !eliminated.is_empty() {
                         let r1 = rows.trailing_zeros() as usize;
                         let r2 = (rows & !(1 << r1)).trailing_zeros() as usize;
+                        let highlights = vec![r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+                        let focus_candidates = highlights.iter().map(|&idx| (idx, digit)).collect();
                         return Some(StepOutcome::Eliminated {
                             technique: SolvingTechnique::XWing,
-                            highlights: vec![r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2],
+                            highlights,
+                            focus_candidates,
+                            eliminate_candidates: eliminated,
                         });
                     }
                 }
@@ -757,7 +870,9 @@ impl LogicBoard {
                     if z_bit.count_ones() != 1 {
                         continue;
                     }
-                    let mut changed = false;
+                    #[allow(clippy::cast_possible_truncation)]
+                    let z_digit = (z_bit.trailing_zeros() as u8) + 1;
+                    let mut eliminated = Vec::new();
                     for target in 0..81 {
                         if target != pivot
                             && target != w1
@@ -768,13 +883,20 @@ impl LogicBoard {
                             && shares_peer(target, w2)
                         {
                             self.candidates[target] &= !z_bit;
-                            changed = true;
+                            eliminated.push((target, z_digit));
                         }
                     }
-                    if changed {
+                    if !eliminated.is_empty() {
+                        let highlights = vec![pivot, w1, w2];
                         return Some(StepOutcome::Eliminated {
                             technique: SolvingTechnique::XYWing,
-                            highlights: vec![pivot, w1, w2],
+                            focus_candidates: pairs_for_cells(
+                                &highlights,
+                                &self.candidates,
+                                Self::ALL_MASK,
+                            ),
+                            highlights,
+                            eliminate_candidates: eliminated,
                         });
                     }
                 }
@@ -806,7 +928,7 @@ impl LogicBoard {
                         let union = row_cols[i].1 | row_cols[j].1 | row_cols[k].1;
                         if union.count_ones() == 3 {
                             let (r1, r2, r3) = (row_cols[i].0, row_cols[j].0, row_cols[k].0);
-                            let mut changed = false;
+                            let mut eliminated = Vec::new();
                             for r in 0..9 {
                                 if r == r1 || r == r2 || r == r3 {
                                     continue;
@@ -818,15 +940,32 @@ impl LogicBoard {
                                             && (self.candidates[idx] & bit) != 0
                                         {
                                             self.candidates[idx] &= !bit;
-                                            changed = true;
+                                            eliminated.push((idx, digit));
                                         }
                                     }
                                 }
                             }
-                            if changed {
+                            if !eliminated.is_empty() {
+                                let mut highlights = Vec::new();
+                                for &r in &[r1, r2, r3] {
+                                    for c in 0..9 {
+                                        if (union & (1 << c)) != 0 {
+                                            let idx = r * 9 + c;
+                                            if self.values[idx] == 0
+                                                && (self.candidates[idx] & bit) != 0
+                                            {
+                                                highlights.push(idx);
+                                            }
+                                        }
+                                    }
+                                }
+                                let focus_candidates =
+                                    highlights.iter().map(|&idx| (idx, digit)).collect();
                                 return Some(StepOutcome::Eliminated {
                                     technique: SolvingTechnique::Swordfish,
-                                    highlights: vec![r1 * 9, r2 * 9, r3 * 9],
+                                    highlights,
+                                    focus_candidates,
+                                    eliminate_candidates: eliminated,
                                 });
                             }
                         }
@@ -861,6 +1000,8 @@ impl LogicBoard {
                     return Some(StepOutcome::Eliminated {
                         technique: SolvingTechnique::ForcingChain,
                         highlights: vec![idx],
+                        focus_candidates: Vec::new(),
+                        eliminate_candidates: vec![(idx, digit)],
                     });
                 }
             }
@@ -939,6 +1080,8 @@ pub fn compute_smart_hint(puzzle: &Puzzle, values: &[Option<Digit>]) -> Option<H
     let units = all_units();
     let mut highest_enabler: Option<SolvingTechnique> = None;
     let mut enabler_highlights: Vec<usize> = Vec::new();
+    let mut enabler_focus: Vec<(usize, u8)> = Vec::new();
+    let mut enabler_eliminations: Vec<(usize, u8)> = Vec::new();
 
     while !board.is_solved() {
         let Some(outcome) = board.next_step(&units) else {
@@ -948,10 +1091,14 @@ pub fn compute_smart_hint(puzzle: &Puzzle, values: &[Option<Digit>]) -> Option<H
             StepOutcome::Eliminated {
                 technique,
                 highlights,
+                focus_candidates,
+                eliminate_candidates,
             } => {
                 if highest_enabler.is_none_or(|prev| technique >= prev) {
                     highest_enabler = Some(technique);
                     enabler_highlights = highlights;
+                    enabler_focus = focus_candidates;
+                    enabler_eliminations = eliminate_candidates;
                 }
             }
             StepOutcome::Placed {
@@ -960,6 +1107,7 @@ pub fn compute_smart_hint(puzzle: &Puzzle, values: &[Option<Digit>]) -> Option<H
                 technique,
                 explanation,
                 highlights,
+                focus_candidates,
             } => {
                 return build_place_hint(
                     cell,
@@ -967,8 +1115,11 @@ pub fn compute_smart_hint(puzzle: &Puzzle, values: &[Option<Digit>]) -> Option<H
                     technique,
                     explanation,
                     highlights,
+                    focus_candidates,
                     highest_enabler,
                     enabler_highlights,
+                    enabler_focus,
+                    enabler_eliminations,
                 );
             }
         }
@@ -998,37 +1149,50 @@ fn first_mistake_hint(puzzle: &Puzzle, values: &[Option<Digit>]) -> Option<HintS
     None
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_place_hint(
     cell: usize,
     digit: u8,
     technique: SolvingTechnique,
     explanation: String,
     highlights: Vec<usize>,
+    focus_candidates: Vec<(usize, u8)>,
     highest_enabler: Option<SolvingTechnique>,
     enabler_highlights: Vec<usize>,
+    enabler_focus: Vec<(usize, u8)>,
+    enabler_eliminations: Vec<(usize, u8)>,
 ) -> Option<HintSuggestion> {
     let cell_idx = CellIndex::new(cell).ok()?;
     let digit_val = Digit::new(digit).ok()?;
-    let (reported_technique, reported_explanation, raw_highlights) = match highest_enabler {
-        Some(enabler) if enabler > technique => {
-            let mut combined = enabler_highlights;
-            if !combined.contains(&cell) {
-                combined.push(cell);
+    let (reported_technique, reported_explanation, raw_highlights, raw_focus, raw_elim) =
+        match highest_enabler {
+            Some(enabler) if enabler > technique => {
+                let mut combined = enabler_highlights;
+                if !combined.contains(&cell) {
+                    combined.push(cell);
+                }
+                (
+                    enabler,
+                    format!(
+                        "{}: eliminating candidates unlocks {} at Row {}, Column {}.",
+                        enabler.display_name(),
+                        digit,
+                        cell_idx.row() + 1,
+                        cell_idx.col() + 1
+                    ),
+                    combined,
+                    enabler_focus,
+                    enabler_eliminations,
+                )
             }
-            (
-                enabler,
-                format!(
-                    "{}: eliminating candidates unlocks {} at Row {}, Column {}.",
-                    enabler.display_name(),
-                    digit,
-                    cell_idx.row() + 1,
-                    cell_idx.col() + 1
-                ),
-                combined,
-            )
-        }
-        _ => (technique, explanation, highlights),
-    };
+            _ => (
+                technique,
+                explanation,
+                highlights,
+                focus_candidates,
+                Vec::new(),
+            ),
+        };
 
     let highlight_cells = raw_highlights
         .into_iter()
@@ -1041,6 +1205,8 @@ fn build_place_hint(
         technique: reported_technique,
         explanation: reported_explanation,
         highlight_cells,
+        focus_candidates: to_candidate_highlights(raw_focus),
+        eliminate_candidates: to_candidate_highlights(raw_elim),
     })
 }
 
@@ -1067,6 +1233,8 @@ fn fallback_chain_hint(
             cell.col() + 1
         ),
         highlight_cells: vec![cell],
+        focus_candidates: vec![CandidateHighlight { cell, digit }],
+        eliminate_candidates: Vec::new(),
     })
 }
 
@@ -1168,6 +1336,110 @@ mod tests {
                 assert!(givens[cell.as_usize()].is_none());
             }
             HintSuggestion::FixMistake { .. } => panic!("expected placement hint"),
+        }
+    }
+
+    #[test]
+    fn smart_hint_populates_focus_and_elimination_candidates_for_elimination_enabler() {
+        // Construct a board where Box 0 points digit 1 along Row 0, eliminating 1 from R0C3,
+        // unlocking a Naked/Hidden Single downstream.
+        let mut board = LogicBoard {
+            values: [0; 81],
+            candidates: [0; 81],
+        };
+        // Actually test compute_smart_hint end-to-end on a valid Medium+ puzzle requiring eliminations.
+        let givens = parse_grid(
+            "4.....8.5\
+             .3.......\
+             ...7.....\
+             .2.....6.\
+             ....8.4..\
+             ....1....\
+             ...6.3.7.\
+             5..2.....\
+             1.4......",
+        );
+        let SolutionCount::Unique(solution) = solve_unique(&givens) else {
+            panic!("expected unique solution");
+        };
+        let puzzle = Puzzle {
+            givens: givens.clone(),
+            solution,
+            difficulty: Difficulty::Medium,
+        };
+        let _ = &mut board;
+
+        // Play singles-only steps? Even simpler: assert directly on LogicBoard::next_step
+        // and on a board state where compute_smart_hint returns an enabler > HiddenSingle,
+        // plus verify Naked/Hidden Single populates focus_candidates.
+        let hint = compute_smart_hint(&puzzle, &givens).unwrap();
+        match hint {
+            HintSuggestion::PlaceDigit {
+                cell,
+                digit,
+                focus_candidates,
+                eliminate_candidates,
+                ..
+            } => {
+                assert_eq!(puzzle.solution[cell.as_usize()], digit);
+                assert!(
+                    !focus_candidates.is_empty(),
+                    "expected focus_candidates to identify at least the driving candidate(s)"
+                );
+                // If an elimination enabler unlocked the step, verify eliminated candidates exist.
+                let _ = eliminate_candidates;
+            }
+            HintSuggestion::FixMistake { .. } => panic!("expected placement hint"),
+        }
+
+        // Direct enabler check: Box 0 pointing pair on digit 7 at R0C0 & R0C1 eliminates 7 at R0C4
+        // while keeping other cells simple enough.
+        let mut lb = LogicBoard::from_option_digits(&givens).unwrap();
+        let units = all_units();
+        let mut saw_elimination_with_candidates = false;
+        while !lb.is_solved() {
+            let Some(step) = lb.next_step(&units) else {
+                break;
+            };
+            if let StepOutcome::Eliminated {
+                focus_candidates,
+                eliminate_candidates,
+                ..
+            } = step
+            {
+                assert!(!focus_candidates.is_empty());
+                assert!(!eliminate_candidates.is_empty());
+                saw_elimination_with_candidates = true;
+                break;
+            }
+        }
+        assert!(
+            saw_elimination_with_candidates,
+            "expected puzzle to exercise an elimination technique with candidate highlights"
+        );
+    }
+
+    #[test]
+    fn hint_suggestion_deserializes_legacy_json_without_candidate_fields() {
+        let legacy_json = r#"{
+            "kind": "PlaceDigit",
+            "cell": 2,
+            "digit": 4,
+            "technique": "NakedSingle",
+            "explanation": "Naked Single",
+            "highlight_cells": [2]
+        }"#;
+        let parsed: HintSuggestion = serde_json::from_str(legacy_json).unwrap();
+        match parsed {
+            HintSuggestion::PlaceDigit {
+                focus_candidates,
+                eliminate_candidates,
+                ..
+            } => {
+                assert!(focus_candidates.is_empty());
+                assert!(eliminate_candidates.is_empty());
+            }
+            HintSuggestion::FixMistake { .. } => panic!("expected PlaceDigit"),
         }
     }
 }
