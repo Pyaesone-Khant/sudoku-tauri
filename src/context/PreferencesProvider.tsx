@@ -7,7 +7,18 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 interface StoredPreferences {
   theme: ThemePreference;
   muted: boolean;
+  highlightPeers: boolean;
+  highlightSameDigit: boolean;
+  showMistakeAlerts: boolean;
 }
+
+const DEFAULT_PREFERENCES: StoredPreferences = {
+  theme: 'system',
+  muted: false,
+  highlightPeers: true,
+  highlightSameDigit: true,
+  showMistakeAlerts: true,
+};
 
 const STORAGE_KEY = 'sudoku.preferences.v1';
 
@@ -15,16 +26,22 @@ function loadStoredPreferences(): StoredPreferences {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return { theme: 'system', muted: false };
+      return DEFAULT_PREFERENCES;
     }
     const parsed = JSON.parse(raw) as Partial<StoredPreferences>;
     const theme: ThemePreference =
       parsed.theme === 'light' || parsed.theme === 'dark' || parsed.theme === 'system'
         ? parsed.theme
         : 'system';
-    return { theme, muted: Boolean(parsed.muted) };
+    return {
+      theme,
+      muted: Boolean(parsed.muted),
+      highlightPeers: parsed.highlightPeers ?? true,
+      highlightSameDigit: parsed.highlightSameDigit ?? true,
+      showMistakeAlerts: parsed.showMistakeAlerts ?? true,
+    };
   } catch {
-    return { theme: 'system', muted: false };
+    return DEFAULT_PREFERENCES;
   }
 }
 
@@ -32,8 +49,14 @@ interface PreferencesContextValue {
   theme: ThemePreference;
   resolvedTheme: 'light' | 'dark';
   muted: boolean;
+  highlightPeers: boolean;
+  highlightSameDigit: boolean;
+  showMistakeAlerts: boolean;
   setTheme: (theme: ThemePreference) => void;
   toggleMuted: () => void;
+  toggleHighlightPeers: () => void;
+  toggleHighlightSameDigit: () => void;
+  toggleShowMistakeAlerts: () => void;
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -83,15 +106,45 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setPrefs((prev) => ({ ...prev, muted: !prev.muted }));
   }, []);
 
+  const toggleHighlightPeers = useCallback(() => {
+    setPrefs((prev) => ({ ...prev, highlightPeers: !prev.highlightPeers }));
+  }, []);
+
+  const toggleHighlightSameDigit = useCallback(() => {
+    setPrefs((prev) => ({ ...prev, highlightSameDigit: !prev.highlightSameDigit }));
+  }, []);
+
+  const toggleShowMistakeAlerts = useCallback(() => {
+    setPrefs((prev) => ({ ...prev, showMistakeAlerts: !prev.showMistakeAlerts }));
+  }, []);
+
   const value = useMemo<PreferencesContextValue>(
     () => ({
       theme: prefs.theme,
       resolvedTheme,
       muted: prefs.muted,
+      highlightPeers: prefs.highlightPeers,
+      highlightSameDigit: prefs.highlightSameDigit,
+      showMistakeAlerts: prefs.showMistakeAlerts,
       setTheme,
       toggleMuted,
+      toggleHighlightPeers,
+      toggleHighlightSameDigit,
+      toggleShowMistakeAlerts,
     }),
-    [prefs.theme, prefs.muted, resolvedTheme, setTheme, toggleMuted],
+    [
+      prefs.highlightPeers,
+      prefs.highlightSameDigit,
+      prefs.muted,
+      prefs.showMistakeAlerts,
+      prefs.theme,
+      resolvedTheme,
+      setTheme,
+      toggleHighlightPeers,
+      toggleHighlightSameDigit,
+      toggleMuted,
+      toggleShowMistakeAlerts,
+    ],
   );
 
   return <PreferencesContext value={value}>{children}</PreferencesContext>;

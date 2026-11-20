@@ -182,9 +182,11 @@ interface GameProviderProps {
  * active Solve Time ticking, celebration cues, native menu events, and modal state.
  */
 export function GameProvider({ client = tauriSudokuClient, children }: GameProviderProps) {
-  const { muted } = usePreferences();
+  const { muted, showMistakeAlerts } = usePreferences();
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const showMistakeAlertsRef = useRef(showMistakeAlerts);
+  showMistakeAlertsRef.current = showMistakeAlerts;
 
   const [appState, setAppState] = useState<AppStateSnapshot | null>(null);
   const [selectedCells, setSelectedCellsState] = useState<number[]>([]);
@@ -245,7 +247,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     } else if (newlyCompletedDigit !== null) {
       playSoundCue('digitComplete', mutedRef.current);
     } else if (snapshot.last_move_outcome === 'Mistake') {
-      playSoundCue('mistake', mutedRef.current);
+      playSoundCue(showMistakeAlertsRef.current ? 'mistake' : 'place', mutedRef.current);
     } else if (snapshot.last_move_outcome === 'Correct') {
       playSoundCue('place', mutedRef.current);
     }

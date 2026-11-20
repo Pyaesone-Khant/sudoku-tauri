@@ -6,6 +6,7 @@ interface BoardCellProps {
   isSelected: boolean;
   isPeer: boolean;
   isSameDigit: boolean;
+  showMistake: boolean;
   isHintTarget: boolean;
   isHintHighlight: boolean;
   hintFocusDigits?: ReadonlySet<number>;
@@ -27,6 +28,7 @@ export const BoardCell = memo(function BoardCell({
   isSelected,
   isPeer,
   isSameDigit,
+  showMistake,
   isHintTarget,
   isHintHighlight,
   hintFocusDigits,
@@ -47,9 +49,11 @@ export const BoardCell = memo(function BoardCell({
     row === 8 ? 'border-b-0' : '',
   ].join(' ');
 
+  const isFlaggedMistake = cell.is_mistake && showMistake;
+
   let bgClass = 'bg-[var(--surface-elevated)]';
   if (!isObscured) {
-    if (cell.is_mistake) {
+    if (isFlaggedMistake) {
       bgClass = isSelected ? 'bg-[var(--cell-mistake-bg)] ring-2 ring-inset ring-[var(--ink-mistake)]' : 'bg-[var(--cell-mistake-bg)]';
     } else if (isSelected) {
       bgClass = 'bg-[var(--cell-selected)]';
@@ -65,7 +69,7 @@ export const BoardCell = memo(function BoardCell({
   }
 
   let inkClass = 'text-[var(--accent)] font-medium';
-  if (cell.is_mistake) {
+  if (isFlaggedMistake) {
     inkClass = 'text-[var(--ink-mistake)] font-semibold';
   } else if (cell.is_given) {
     inkClass = 'text-[var(--ink-primary)] font-semibold';
@@ -86,7 +90,7 @@ export const BoardCell = memo(function BoardCell({
         isObscured
           ? ', hidden while paused'
           : cell.value !== null
-            ? `, ${cell.value}${cell.is_given ? ', Given' : cell.is_mistake ? ', Mistake' : ''}`
+            ? `, ${cell.value}${cell.is_given ? ', Given' : isFlaggedMistake ? ', Mistake' : ''}`
             : ', empty'
       }`}
       aria-pressed={isSelected}

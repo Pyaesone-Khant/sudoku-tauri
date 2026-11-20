@@ -886,4 +886,57 @@ describe('Sudoku Play View', () => {
     await user.click(screen.getByRole('button', { name: 'Solve Time' }));
     expect(screen.getByRole('img', { name: 'Easy Solve Time trend' })).toBeInTheDocument();
   });
+
+  it('toggles Play-Rules preferences (Mistake alerts, matching digits, peer highlights) via Settings', async () => {
+    const user = userEvent.setup();
+    const cells = buildCells();
+    cells[1] = { ...cells[1]!, value: 9, is_mistake: true };
+    cells[10] = { ...cells[10]!, value: 5 };
+    const client = createMockClient({
+      active_slot: 'Standard',
+      current_game: buildGame({ cells, mistakes: 1 }),
+      has_in_progress_standard: true,
+      in_progress_daily_date: null,
+      today: { year: 2026, month: 11, day: 19 },
+      last_move_outcome: null,
+    });
+
+    render(<App client={client} />);
+
+    // Mistake badge visible initially.
+    expect(await screen.findByRole('button', { name: 'Row 1, Column 2, 9, Mistake' })).toBeInTheDocument();
+
+    // Select Given 5 at R1C1 -> matches R2C2 (cell 10) and peers with R1C3 (cell 2).
+    await user.click(screen.getByRole('button', { name: 'Row 1, Column 1, 5, Given' }));
+    expect(screen.getByRole('button', { name: 'Row 2, Column 2, 5' }).className).toContain(
+      '--cell-same-digit',
+    );
+    expect(screen.getByRole('button', { name: 'Row 1, Column 3, empty' }).className).toContain(
+      '--cell-peer',
+    );
+
+    // Open Settings and disable Mistake alerts + matching digits + peer highlights.
+    await user.click(screen.getByRole('button', { name: 'Appearance settings' }));
+    const settings = await screen.findByRole('dialog', { name: 'Settings' });
+
+    await user.click(within(settings).getByRole('switch', { name: 'Show Mistake alerts' }));
+    await user.click(within(settings).getByRole('switch', { name: 'Highlight matching digits' }));
+    await user.click(within(settings).getByRole('switch', { name: 'Highlight row, col & box' }));
+
+    // Mistake styling & label hidden when showMistakeAlerts is false.
+    const mistCell = screen.getByRole('button', { name: 'Row 1, Column 2, 9' });
+    expect(mistCell.className).not.toContain('--cell-mistake-bg');
+    expect(screen.getByRole('button', { name: 'Row 2, Column 2, 5' }).className).not.toContain(
+      '--cell-same-digit',
+    );
+    expect(screen.getByRole('button', { name: 'Row 1, Column 3, empty' }).className).not.toContain(
+      '--cell-peer',
+    );
+
+    // Re-enable Mistake alerts so persisted localStorage stays clean for subsequent runs.
+    await user.click(within(settings).getByRole('switch', { name: 'Show Mistake alerts' }));
+    await user.click(within(settings).getByRole('switch', { name: 'Highlight matching digits' }));
+    await user.click(within(settings).getByRole('switch', { name: 'Highlight row, col & box' }));
+    expect(screen.getByRole('button', { name: 'Row 1, Column 2, 9, Mistake' })).toBeInTheDocument();
+  });
 });

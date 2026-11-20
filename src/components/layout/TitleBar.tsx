@@ -20,7 +20,18 @@ const THEME_OPTIONS: readonly { id: ThemePreference; label: string; icon: typeof
  */
 export function TitleBar() {
   const { state, actions } = useGame();
-  const { theme, muted, setTheme, toggleMuted } = usePreferences();
+  const {
+    theme,
+    muted,
+    highlightPeers,
+    highlightSameDigit,
+    showMistakeAlerts,
+    setTheme,
+    toggleMuted,
+    toggleHighlightPeers,
+    toggleHighlightSameDigit,
+    toggleShowMistakeAlerts,
+  } = usePreferences();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -112,7 +123,7 @@ export function TitleBar() {
             role="dialog"
             aria-label="Settings"
             onMouseDown={(event) => event.stopPropagation()}
-            className="absolute right-0 top-9 z-40 w-56 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-3 shadow-lg"
+            className="absolute right-0 top-9 z-40 w-64 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-3 shadow-lg"
           >
             <div className="mb-2 text-[12px] font-medium text-[var(--ink-secondary)]">
               Appearance
@@ -139,6 +150,27 @@ export function TitleBar() {
               })}
             </div>
 
+            <div className="mt-3 space-y-2 border-t border-[var(--border-hairline)] pt-2.5">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
+                Play Rules
+              </div>
+              <PreferenceSwitchRow
+                label="Show Mistake alerts"
+                checked={showMistakeAlerts}
+                onToggle={toggleShowMistakeAlerts}
+              />
+              <PreferenceSwitchRow
+                label="Highlight matching digits"
+                checked={highlightSameDigit}
+                onToggle={toggleHighlightSameDigit}
+              />
+              <PreferenceSwitchRow
+                label="Highlight row, col & box"
+                checked={highlightPeers}
+                onToggle={toggleHighlightPeers}
+              />
+            </div>
+
             <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2.5">
               <span className="text-[12px] text-[var(--ink-secondary)]">Sound cues</span>
               <button
@@ -153,5 +185,37 @@ export function TitleBar() {
         ) : null}
       </div>
     </header>
+  );
+}
+
+function PreferenceSwitchRow({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[12px] text-[var(--ink-primary)]">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-label={label}
+        aria-checked={checked}
+        onClick={onToggle}
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+          checked ? 'bg-[var(--cta-primary-bg)]' : 'bg-[var(--surface-control)]'
+        }`}
+      >
+        <span
+          className={`h-4 w-4 rounded-full bg-[var(--cta-primary-ink)] shadow-xs transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
   );
 }

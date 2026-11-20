@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react'
 import { Play } from 'lucide-react';
 import type { CandidateHighlight } from '../../api/types';
 import { useGame } from '../../context/GameProvider';
+import { usePreferences } from '../../context/PreferencesProvider';
 import { CTA_PRIMARY } from '../ui/cta';
 import { BoardCell } from './BoardCell';
 
@@ -29,6 +30,7 @@ function groupCandidatesByCell(
  */
 export function SudokuBoard() {
   const { state, actions } = useGame();
+  const { highlightPeers, highlightSameDigit, showMistakeAlerts } = usePreferences();
   const { game, selectedCell, selectedCells, celebratingCells } = state;
 
   const isDraggingRef = useRef(false);
@@ -139,11 +141,13 @@ export function SudokuBoard() {
           const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
           const isSelected = selectedSet.has(cell.index);
           const isPeer =
+            highlightPeers &&
             !isSelected &&
             singleMode &&
             selectedCell !== null &&
             (r === selectedRow || c === selectedCol || b === selectedBox);
           const isSameDigit =
+            highlightSameDigit &&
             !isSelected &&
             singleMode &&
             selectedDigit !== null &&
@@ -156,6 +160,7 @@ export function SudokuBoard() {
               isSelected={isSelected}
               isPeer={isPeer}
               isSameDigit={isSameDigit}
+              showMistake={showMistakeAlerts}
               isHintTarget={cell.index === hintTargetCell}
               isHintHighlight={hintHighlightSet.has(cell.index)}
               hintFocusDigits={hintFocusMap.get(cell.index)}
