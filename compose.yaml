@@ -1,5 +1,5 @@
 # Verification service running all Rust (sudoku-core + src-tauri) and frontend checks
-# in a clean Linux container without touching macOS host target/ or node_modules/.
+# in a clean Linux container with persistent container-only Cargo caches (never touching macOS target/).
 services:
   verify:
     build:
@@ -7,4 +7,14 @@ services:
       target: ci
     environment:
       - CARGO_TERM_COLOR=always
+      - CARGO_TARGET_DIR=/cache/target
       - CI=true
+    volumes:
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-git:/usr/local/cargo/git
+      - linux-target:/cache/target
+
+volumes:
+  cargo-registry:
+  cargo-git:
+  linux-target:
