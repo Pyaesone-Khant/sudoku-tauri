@@ -1,0 +1,10 @@
+# Verification service running all Rust (sudoku-core + src-tauri) and frontend checks
+# in a clean Linux container without touching macOS host target/ or node_modules/.
+services:
+  verify:
+    build:
+      context: .
+      target: ci
+    environment:
+      - CARGO_TERM_COLOR=always
+      - CI=true
