@@ -327,4 +327,88 @@ describe('Sudoku Play View', () => {
     const elimMarks = elimCell.querySelectorAll('[data-hint-role="eliminate"]');
     expect(Array.from(elimMarks).map((el) => el.textContent)).toEqual(['3']);
   });
+
+  it('locks correctly solved cells against accidental overwrite and erase while keeping them selectable', async () => {
+    const user = userEvent.setup();
+    const cells = buildCells([
+      {},
+      { index: 1, value: 3, is_given: false, is_mistake: false },
+    ]);
+    const client = createMockClient(
+      emptyAppState({ current_game: buildGame({ cells }), has_in_progress_standard: true }),
+    );
+
+    render(<App client={client} />);
+    const solvedCell = await screen.findByRole('button', { name: /Row 1, Column 2, 3$/i });
+
+    await user.click(solvedCell);
+    expect(solvedCell).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Erase' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Enter 4,/i })).toBeDisabled();
+
+    await user.keyboard('4');
+    await user.keyboard('{Backspace}');
+
+    expect(client.placeDigit).not.toHaveBeenCalled();
+    expect(client.eraseCell).not.toHaveBeenCalled();
+  });
+
+  it('keeps Mistake cells editable and erasable when Mistake Alerts are enabled', async () => {
+    const user = userEvent.setup();
+    const cells = buildCells([
+      {},
+      { index: 1, value: 9, is_given: false, is_mistake: true },
+    ]);
+    const client = createMockClient(
+      emptyAppState({ current_game: buildGame({ cells }), has_in_progress_standard: true }),
+    );
+
+    render(<App client={client} />);
+    const mistakeCell = await screen.findByRole('button', {
+      name: /Row 1, Column 2, 9, Mistake/i,
+    });
+
+    await user.click(mistakeCell);
+    expect(screen.getByRole('button', { name: 'Erase' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Enter 3,/i })).toBeEnabled();
+
+    await user.keyboard('3');
+    await waitFor(() => {
+      expect(client.placeDigit).toHaveBeenCalledWith(1, 3);
+    });
+  });
+
+  it('allows editing filled non-Given cells when Mistake Alerts are disabled so correctness is not leaked', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      'sudoku.preferences.v1',
+      JSON.stringify({
+        theme: 'system',
+        muted: false,
+        highlightPeers: true,
+        highlightSameDigit: true,
+        showMistakeAlerts: false,
+      }),
+    );
+
+    const cells = buildCells([
+      {},
+      { index: 1, value: 3, is_given: false, is_mistake: false },
+    ]);
+    const client = createMockClient(
+      emptyAppState({ current_game: buildGame({ cells }), has_in_progress_standard: true }),
+    );
+
+    render(<App client={client} />);
+    const filledCell = await screen.findByRole('button', { name: /Row 1, Column 2, 3$/i });
+
+    await user.click(filledCell);
+    expect(screen.getByRole('button', { name: 'Erase' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Enter 4,/i })).toBeEnabled();
+
+    await user.keyboard('4');
+    await waitFor(() => {
+      expect(client.placeDigit).toHaveBeenCalledWith(1, 4);
+    });
+  });
 });

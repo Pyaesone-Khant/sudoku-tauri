@@ -14,6 +14,7 @@ import {
   formatIsoDate,
   type ActiveSlot,
   type AppStateSnapshot,
+  type CellSnapshot,
   type DailyCalendarMonth,
   type Difficulty,
   type GameSnapshot,
@@ -90,6 +91,20 @@ export interface GameContextValue {
   state: GameStateSlice;
   actions: GameActionsSlice;
   meta: GameMetaSlice;
+}
+
+/**
+ * Returns `true` when a cell cannot be edited or erased:
+ * - Puzzle Givens are always locked.
+ * - Correctly solved cells are locked while Mistake Alerts are enabled so accidental
+ *   keystrokes on completed cells cannot record a permanent Mistake. When Mistake Alerts
+ *   are disabled, non-Given cells stay editable so correctness is never leaked.
+ */
+export function isCellLocked(cell: CellSnapshot, showMistakeAlerts: boolean): boolean {
+  if (cell.is_given) {
+    return true;
+  }
+  return showMistakeAlerts && cell.value !== null && !cell.is_mistake;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -323,7 +338,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         return;
       }
       const target = game.cells[selectedCell];
-      if (!target || target.is_given) {
+      if (!target || isCellLocked(target, showMistakeAlerts)) {
         return;
       }
       if (forceNote || notesMode) {
@@ -336,7 +351,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         await runMutation(() => client.placeDigit(selectedCell, digit));
       }
     },
-    [client, game, notesMode, runMutation, selectedCell, selectedCells],
+    [client, game, notesMode, runMutation, selectedCell, selectedCells, showMistakeAlerts],
   );
 
   const autoFillNotes = useCallback(async () => {
@@ -352,11 +367,11 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
       return;
     }
     const target = game.cells[selectedCell];
-    if (!target || target.is_given) {
+    if (!target || isCellLocked(target, showMistakeAlerts)) {
       return;
     }
     await runMutation(() => client.eraseCell(selectedCell));
-  }, [client, game, runMutation, selectedCell]);
+  }, [client, game, runMutation, selectedCell, showMistakeAlerts]);
 
   const undo = useCallback(async () => {
     if (!game?.can_undo || game.status !== 'Active') {

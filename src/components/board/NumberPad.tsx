@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { useGame } from '../../context/GameProvider';
+import { isCellLocked, useGame } from '../../context/GameProvider';
+import { usePreferences } from '../../context/PreferencesProvider';
 import { CELEBRATION_PALETTE } from '../../theme/theme';
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -31,6 +32,7 @@ const MICRO_SPARKS: readonly MicroSpark[] = [
  */
 export function NumberPad() {
   const { state, actions, meta } = useGame();
+  const { showMistakeAlerts } = usePreferences();
   const { game, selectedCell, selectedCells, notesMode, celebratingDigit } = state;
 
   if (!game) {
@@ -38,8 +40,17 @@ export function NumberPad() {
   }
 
   const isMultiSelect = selectedCells.length > 1;
+  const selectedTarget =
+    !isMultiSelect && selectedCell !== null ? game.cells[selectedCell] : undefined;
+  const isSingleTargetLocked =
+    !isMultiSelect &&
+    selectedCell !== null &&
+    (!selectedTarget || isCellLocked(selectedTarget, showMistakeAlerts));
   const disabled =
-    game.status !== 'Active' || (selectedCell === null && !isMultiSelect) || meta.isBusy;
+    game.status !== 'Active' ||
+    (selectedCell === null && !isMultiSelect) ||
+    isSingleTargetLocked ||
+    meta.isBusy;
 
   return (
     <div className="grid grid-cols-3 gap-2" aria-label="Number pad">

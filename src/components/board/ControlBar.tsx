@@ -1,5 +1,6 @@
 import { Eraser, Lightbulb, Pencil, Redo2, Sparkles, Undo2 } from 'lucide-react';
-import { useGame } from '../../context/GameProvider';
+import { isCellLocked, useGame } from '../../context/GameProvider';
+import { usePreferences } from '../../context/PreferencesProvider';
 
 /**
  * Two-tier solving tools:
@@ -8,7 +9,8 @@ import { useGame } from '../../context/GameProvider';
  */
 export function ControlBar() {
   const { state, actions, meta } = useGame();
-  const { game, notesMode } = state;
+  const { showMistakeAlerts } = usePreferences();
+  const { game, notesMode, selectedCell } = state;
 
   if (!game) {
     return null;
@@ -16,6 +18,9 @@ export function ControlBar() {
 
   const isActive = game.status === 'Active';
   const disabledMove = !isActive || meta.isBusy;
+  const selectedTarget = selectedCell !== null ? game.cells[selectedCell] : undefined;
+  const isEraseDisabled =
+    disabledMove || !selectedTarget || isCellLocked(selectedTarget, showMistakeAlerts);
 
   const ghostBtn =
     'flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-control)] hover:text-[var(--ink-primary)] disabled:cursor-not-allowed disabled:opacity-35';
@@ -48,7 +53,7 @@ export function ControlBar() {
 
         <button
           type="button"
-          disabled={disabledMove || state.selectedCell === null}
+          disabled={isEraseDisabled}
           onClick={() => void actions.eraseSelected()}
           title="Erase (⌫)"
           className={ghostBtn}
