@@ -68,8 +68,11 @@ All centered dialogs (`NewGameDialog`, `ImportPuzzleDialog`, `RestartConfirmDial
 
 ## 5. Layout Stability & Grid Geometry
 
-- **Centered, Shift-Free Workspaces:** `PlayView`, `DailyCalendarView`, and `StatsView` center horizontally inside `<main>` using fixed-width sidebars (`w-[252px]` in `PlayView`, `w-[264px]` in `DailyCalendarView`) and responsive square board sizing (`clamp(320px, min(456px, calc(100vh - 140px), calc(100vw - 324px)), 456px)`).
-- **Floating Status Overlays:** Transient banners (`HintBanner`, error toast) float via `position: absolute` above the centered workspace so appearing/dismissing a Hint never pushes the 9×9 board vertically.
+- **Unified 3-Tier Responsive Workspaces:** `PlayView`, `DailyCalendarView`, and `StatsView` center inside `<main>` with shared padding (`px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7`) and consistent breakpoints:
+  - **Compact (`< 680px`):** Single-column vertical stack so boards, calendars, and sidebars never clip on narrow viewports.
+  - **Default Desktop (`680px–1023px`, matching the `780×660` default / `680×580` minimum Tauri window):** `max-w-[740px]` containers — `PlayView` and `DailyCalendarView` run side-by-side (`min-[680px]:`), while `StatsView` stays single-column so the 6-column Recent History table fits without horizontal scrolling.
+  - **Wide Desktop (`≥ 1024px` / `lg:`):** `PlayView` scales its 9×9 board up to `540px` (`clamp(300px, min(540px, calc(100vh - 136px), calc(100vw - 348px)), 540px)`) with a `276px` sidebar; `DailyCalendarView` expands to `max-w-[900px]` with a `288px` aside; `StatsView` expands to `max-w-[1080px]` in a balanced 2-column split (elevated Performance Card with `3×2` KPIs on the left, unboxed 10-row paginated Recent History ledger on the right).
+- **Floating Status Overlays:** Transient banners (`HintBanner`, error toast) float via `position: absolute` above the centered workspace (`max-w-[740px] lg:max-w-[900px]`) so appearing/dismissing a Hint never pushes the 9×9 board vertically.
 - **3×3 Sudoku Grid Boundaries:** Inner cell lines use `1px` `--border-hairline`; 3×3 box dividers and outer grid frame use `2px` `--border-strong`.
 - **Selection Focus Discipline:**
   - Single-cell selection highlights the cell (`--cell-selected`), its row/column/box peers (`--cell-peer`), and matching digits (`--cell-same-digit`), subject to user Play-Rules toggles.
