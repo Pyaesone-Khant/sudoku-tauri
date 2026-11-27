@@ -67,7 +67,7 @@ All centered dialogs (`NewGameDialog`, `ImportPuzzleDialog`, `RestartConfirmDial
 
 ## 5. Layout Stability & Grid Geometry
 
-- **Centered, Shift-Free Workspaces:** `PlayView`, `DailyCalendarView`, and `StatsView` center horizontally inside `<main>` using fixed-width sidebars (`w-[252px] shrink-0` alongside the board or calendar) and responsive square board sizing (`clamp(320px, min(456px, calc(100vh - 140px), calc(100vw - 324px)), 456px)`).
+- **Centered, Shift-Free Workspaces:** `PlayView`, `DailyCalendarView`, and `StatsView` center horizontally inside `<main>` using fixed-width sidebars (`w-[252px]` in `PlayView`, `w-[264px]` in `DailyCalendarView`) and responsive square board sizing (`clamp(320px, min(456px, calc(100vh - 140px), calc(100vw - 324px)), 456px)`).
 - **Floating Status Overlays:** Transient banners (`HintBanner`, error toast) float via `position: absolute` above the centered workspace so appearing/dismissing a Hint never pushes the 9×9 board vertically.
 - **3×3 Sudoku Grid Boundaries:** Inner cell lines use `1px` `--border-hairline`; 3×3 box dividers and outer grid frame use `2px` `--border-strong`.
 - **Selection Focus Discipline:**
