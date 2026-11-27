@@ -5,6 +5,7 @@ Project instructions for all coding agents working in this repository.
 ## Documentation First
 
 - **Domain language:** Always read [CONTEXT.md](./CONTEXT.md) before designing, naming types, or writing UI copy. Use the canonical terms (`Puzzle`, `Game`, `Daily Challenge`, `Difficulty`, `Given`, `Notes`, `Mistake`, `Hint`, `Solve Time`, `Earned Score`, `Time Bonus`, `Penalty`, `Final Score`, `Flawless Solve`, `Daily Streak`, `Win Streak`) and avoid the listed `_Avoid_` synonyms. Keep `CONTEXT.md` strictly as a domain glossary—never put implementation details or workflow rules in it.
+- **Design system:** Check [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md) before creating or modifying UI components. Use semantic tokens from [src/theme/theme.ts](./src/theme/theme.ts), CTA recipes from [src/components/ui/cta.ts](./src/components/ui/cta.ts), and [src/components/ui/ModalShell.tsx](./src/components/ui/ModalShell.tsx) rather than raw hex colors or ad-hoc button styles.
 - **Architectural decisions:** Check [docs/adr/](./docs/adr/) before proposing structural changes. Record new ADRs only when a decision is hard to reverse, surprising without context, and the result of a real trade-off.
 
 ## Architecture & Maintainability
