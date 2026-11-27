@@ -1,6 +1,6 @@
-### Running Verification in Docker
+### Running verification in Docker
 
-This project uses Docker for reproducible Linux CI verification across the Rust workspace (`crates/sudoku-core` + `src-tauri`) and the React/TypeScript frontend (`src/`), with persistent Cargo registry and target volumes for fast repeat runs.
+This project uses Docker for reproducible Linux CI verification across the Rust workspace (`crates/sudoku-core` and `src-tauri`) and the React and TypeScript frontend (`src/`). Persistent Cargo registry and target volumes speed up repeat runs.
 
 Run the full check suite (`typecheck`, `vitest`, `cargo fmt --check`, `cargo clippy`, and `cargo test`):
 
@@ -14,19 +14,19 @@ Or run a one-off container:
 docker compose run --rm verify
 ```
 
-### Target Platforms
+### Target platforms
 
-- **Linux (`.deb` via Docker):**
+- **Linux (`.deb` via Docker).**
   ```bash
   docker build --target linux-bundle -t sudoku-linux .
   ```
-- **macOS (`.app` natively on macOS):**
-  macOS `.app` bundling requires Apple's macOS SDK and Xcode toolchain natively:
+- **macOS (`.app` on macOS).**
+  Bundling a macOS `.app` requires Apple's macOS SDK and Xcode toolchain on macOS:
   ```bash
   pnpm tauri build --bundles app -- --offline
   ```
-- **Windows (`.exe` / `.msi`):**
-  Recommended natively on a Windows host/CI runner (`windows-latest` with MSVC + WebView2):
+- **Windows (`.exe` and `.msi`).**
+  Build on a Windows host or CI runner (`windows-latest` with MSVC and WebView2):
   ```powershell
   pnpm tauri build
   ```
