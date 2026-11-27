@@ -68,13 +68,13 @@ export const BoardCell = memo(function BoardCell({
     }
   }
 
-  let inkClass = 'text-[var(--accent)] font-medium';
+  let inkClass = 'text-[var(--accent)] font-normal';
   if (isFlaggedMistake) {
     inkClass = 'text-[var(--ink-mistake)] font-semibold';
   } else if (cell.is_given) {
     inkClass = 'text-[var(--ink-primary)] font-semibold';
   } else if (cell.is_hinted) {
-    inkClass = 'text-[var(--ink-success)] font-medium';
+    inkClass = 'text-[var(--ink-success)] font-normal';
   }
 
   const celebrationDelayMs = isCelebrating ? (row + col) * 22 : 0;
