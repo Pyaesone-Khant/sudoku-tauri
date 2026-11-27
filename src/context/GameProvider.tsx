@@ -14,7 +14,6 @@ import {
   formatIsoDate,
   type ActiveSlot,
   type AppStateSnapshot,
-  type CellSnapshot,
   type DailyCalendarMonth,
   type Difficulty,
   type GameSnapshot,
@@ -22,6 +21,9 @@ import {
   type StatsSummary,
 } from '../api/types';
 import { playSoundCue } from '../audio/soundEngine';
+import { useBoardSelection } from '../hooks/useBoardSelection';
+import { useSolveTimer } from '../hooks/useSolveTimer';
+import { detectCelebration, EMPTY_CELL_SET, hasGameProgress } from './celebrationDetector';
 import { usePreferences } from './PreferencesProvider';
 
 /** Top-level navigation tabs for the desktop shell. */
@@ -92,95 +94,14 @@ export interface GameContextValue {
 
 const GameContext = createContext<GameContextValue | null>(null);
 
-const EMPTY_CELL_SET: ReadonlySet<number> = new Set();
-
-function isUnitComplete(cells: readonly CellSnapshot[], indices: readonly number[]): boolean {
-  return indices.every((idx) => {
-    const cell = cells[idx];
-    return cell !== undefined && cell.value !== null && !cell.is_mistake;
-  });
-}
-
-function buildAllUnits(): number[][] {
-  const units: number[][] = [];
-  for (let r = 0; r < 9; r += 1) {
-    units.push(Array.from({ length: 9 }, (_, c) => r * 9 + c));
-  }
-  for (let c = 0; c < 9; c += 1) {
-    units.push(Array.from({ length: 9 }, (_, r) => r * 9 + c));
-  }
-  for (let b = 0; b < 9; b += 1) {
-    const br = Math.floor(b / 3) * 3;
-    const bc = (b % 3) * 3;
-    const box: number[] = [];
-    for (let dr = 0; dr < 3; dr += 1) {
-      for (let dc = 0; dc < 3; dc += 1) {
-        box.push((br + dr) * 9 + (bc + dc));
-      }
-    }
-    units.push(box);
-  }
-  return units;
-}
-
-const ALL_UNITS = buildAllUnits();
-
-function detectCelebration(
-  prevGame: GameSnapshot | null,
-  nextGame: GameSnapshot | null,
-): { digit: number | null; cells: ReadonlySet<number> } {
-  if (!prevGame || !nextGame || prevGame.id !== nextGame.id) {
-    return { digit: null, cells: EMPTY_CELL_SET };
-  }
-
-  let completedDigit: number | null = null;
-  for (let i = 0; i < 9; i += 1) {
-    const before = prevGame.correct_digit_counts[i] ?? 0;
-    const after = nextGame.correct_digit_counts[i] ?? 0;
-    if (before < 9 && after === 9) {
-      completedDigit = i + 1;
-      break;
-    }
-  }
-
-  const celebrating = new Set<number>();
-  if (completedDigit !== null) {
-    for (const cell of nextGame.cells) {
-      if (cell.value === completedDigit && !cell.is_mistake) {
-        celebrating.add(cell.index);
-      }
-    }
-  }
-
-  for (const unit of ALL_UNITS) {
-    if (!isUnitComplete(prevGame.cells, unit) && isUnitComplete(nextGame.cells, unit)) {
-      for (const idx of unit) {
-        celebrating.add(idx);
-      }
-    }
-  }
-
-  return {
-    digit: completedDigit,
-    cells: celebrating.size > 0 ? celebrating : EMPTY_CELL_SET,
-  };
-}
-
-function hasGameProgress(game: GameSnapshot): boolean {
-  if (game.mistakes > 0 || game.hints_used > 0 || game.solve_time_secs > 0) {
-    return true;
-  }
-  return game.cells.some((c) => !c.is_given && (c.value !== null || c.notes.length > 0));
-}
-
 interface GameProviderProps {
   client?: SudokuClient;
   children: ReactNode;
 }
 
 /**
- * Decouples UI views from Tauri IPC while maintaining authoritative Rust snapshots,
- * active Solve Time ticking, celebration cues, native menu events, and modal state.
+ * Decouples UI views from Tauri IPC while coordinating authoritative Rust snapshots,
+ * Solve Time ticking, celebration cues, native menu events, and modal state.
  */
 export function GameProvider({ client = tauriSudokuClient, children }: GameProviderProps) {
   const { muted, showMistakeAlerts } = usePreferences();
@@ -190,21 +111,28 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
   showMistakeAlertsRef.current = showMistakeAlerts;
 
   const [appState, setAppState] = useState<AppStateSnapshot | null>(null);
-  const [selectedCells, setSelectedCellsState] = useState<number[]>([]);
-  const selectedCell =
-    selectedCells.length > 0 ? (selectedCells[selectedCells.length - 1] ?? null) : null;
   const [notesMode, setNotesMode] = useState(false);
   const [activeTab, setActiveTabState] = useState<AppTab>('play');
   const [activeModal, setActiveModal] = useState<ActiveModal | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [pendingElapsedSecs, setPendingElapsedSecs] = useState(0);
   const [celebratingDigit, setCelebratingDigit] = useState<number | null>(null);
   const [celebratingCells, setCelebratingCells] = useState<ReadonlySet<number>>(EMPTY_CELL_SET);
 
-  const pendingElapsedRef = useRef(0);
-  pendingElapsedRef.current = pendingElapsedSecs;
+  const { selectedCells, selectedCell, selectCell, toggleSelectCell, setSelectedCells } =
+    useBoardSelection();
+
+  const game = appState?.current_game ?? null;
+  const isActivelyPlaying =
+    activeTab === 'play' && activeModal === null && game?.status === 'Active';
+
+  const { pendingElapsedSecs, flushElapsedTime, resetPendingElapsed } = useSolveTimer(
+    isActivelyPlaying,
+    client,
+    setAppState,
+  );
+
   const prevGameRef = useRef<GameSnapshot | null>(null);
   const celebrateTimerRef = useRef<number | null>(null);
 
@@ -216,88 +144,65 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     };
   }, []);
 
-  const applySnapshot = useCallback((snapshot: AppStateSnapshot) => {
-    const prevGame = prevGameRef.current;
-    const nextGame = snapshot.current_game;
-    prevGameRef.current = nextGame;
+  const applySnapshot = useCallback(
+    (snapshot: AppStateSnapshot) => {
+      const prevGame = prevGameRef.current;
+      const nextGame = snapshot.current_game;
+      prevGameRef.current = nextGame;
 
-    setAppState(snapshot);
-    setPendingElapsedSecs(0);
-    pendingElapsedRef.current = 0;
+      setAppState(snapshot);
+      resetPendingElapsed();
 
-    const { digit: newlyCompletedDigit, cells: newlyCompletedCells } = detectCelebration(
-      prevGame,
-      nextGame,
-    );
+      const { digit: newlyCompletedDigit, cells: newlyCompletedCells } = detectCelebration(
+        prevGame,
+        nextGame,
+      );
 
-    if (newlyCompletedDigit !== null || newlyCompletedCells.size > 0) {
-      setCelebratingDigit(newlyCompletedDigit);
-      setCelebratingCells(newlyCompletedCells);
-      if (celebrateTimerRef.current !== null) {
-        window.clearTimeout(celebrateTimerRef.current);
+      if (newlyCompletedDigit !== null || newlyCompletedCells.size > 0) {
+        setCelebratingDigit(newlyCompletedDigit);
+        setCelebratingCells(newlyCompletedCells);
+        if (celebrateTimerRef.current !== null) {
+          window.clearTimeout(celebrateTimerRef.current);
+        }
+        celebrateTimerRef.current = window.setTimeout(() => {
+          setCelebratingDigit(null);
+          setCelebratingCells(EMPTY_CELL_SET);
+          celebrateTimerRef.current = null;
+        }, 900);
       }
-      celebrateTimerRef.current = window.setTimeout(() => {
-        setCelebratingDigit(null);
-        setCelebratingCells(EMPTY_CELL_SET);
-        celebrateTimerRef.current = null;
-      }, 900);
-    }
 
-    if (snapshot.last_move_outcome === 'Completed') {
-      playSoundCue('victory', mutedRef.current);
-    } else if (newlyCompletedDigit !== null) {
-      playSoundCue('digitComplete', mutedRef.current);
-    } else if (snapshot.last_move_outcome === 'Mistake') {
-      playSoundCue(showMistakeAlertsRef.current ? 'mistake' : 'place', mutedRef.current);
-    } else if (snapshot.last_move_outcome === 'Correct') {
-      playSoundCue('place', mutedRef.current);
-    }
-  }, []);
-
-  const flushElapsedTime = useCallback(async () => {
-    const delta = pendingElapsedRef.current;
-    if (delta <= 0) {
-      return;
-    }
-    pendingElapsedRef.current = 0;
-    setPendingElapsedSecs(0);
-    try {
-      const updated = await client.syncSolveTime(delta);
-      setAppState(updated);
-    } catch {
-      // Ignore transient timer sync failures if game paused concurrently.
-    }
-  }, [client]);
-
-  const game = appState?.current_game ?? null;
-  const isActivelyPlaying =
-    activeTab === 'play' && activeModal === null && game?.status === 'Active';
-
-  // Local 1-second visual timer with periodic 5-second persistence sync to Rust.
-  useEffect(() => {
-    if (!isActivelyPlaying) {
-      return;
-    }
-    const interval = window.setInterval(() => {
-      pendingElapsedRef.current += 1;
-      setPendingElapsedSecs(pendingElapsedRef.current);
-      if (pendingElapsedRef.current >= 5) {
-        void flushElapsedTime();
+      if (snapshot.last_move_outcome === 'Completed') {
+        playSoundCue('victory', mutedRef.current);
+      } else if (newlyCompletedDigit !== null) {
+        playSoundCue('digitComplete', mutedRef.current);
+      } else if (snapshot.last_move_outcome === 'Mistake') {
+        playSoundCue(showMistakeAlertsRef.current ? 'mistake' : 'place', mutedRef.current);
+      } else if (snapshot.last_move_outcome === 'Correct') {
+        playSoundCue('place', mutedRef.current);
       }
-    }, 1000);
-    return () => {
-      window.clearInterval(interval);
-    };
-  }, [isActivelyPlaying, flushElapsedTime]);
+    },
+    [resetPendingElapsed],
+  );
 
   const runMutation = useCallback(
-    async (task: () => Promise<AppStateSnapshot>) => {
+    async (
+      task: () => Promise<AppStateSnapshot>,
+      options?: { transition?: boolean; onSuccess?: () => void },
+    ) => {
       setIsBusy(true);
       setErrorMessage(null);
       try {
         await flushElapsedTime();
         const snapshot = await task();
-        applySnapshot(snapshot);
+        const commit = () => {
+          applySnapshot(snapshot);
+          options?.onSuccess?.();
+        };
+        if (options?.transition) {
+          startTransition(commit);
+        } else {
+          commit();
+        }
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : String(err));
       } finally {
@@ -323,34 +228,23 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     setActiveModal(modal);
   }, []);
 
-  const selectCell = useCallback((index: number | null) => {
-    setSelectedCellsState(index === null ? [] : [index]);
-  }, []);
-
-  const toggleSelectCell = useCallback((index: number) => {
-    setSelectedCellsState((prev) =>
-      prev.includes(index) ? prev.filter((cell) => cell !== index) : [...prev, index],
-    );
-  }, []);
-
-  const setSelectedCells = useCallback((indices: number[]) => {
-    const unique = Array.from(new Set(indices.filter((idx) => idx >= 0 && idx < 81)));
-    setSelectedCellsState(unique);
-  }, []);
-
   const closeModal = useCallback(() => {
     setActiveModal(null);
   }, []);
+
+  const resetForFreshGame = useCallback(() => {
+    selectCell(null);
+    setNotesMode(false);
+    setActiveTabState('play');
+  }, [selectCell]);
 
   const startStandardGame = useCallback(
     async (difficulty: Difficulty) => {
       setActiveModal(null);
       await runMutation(() => client.startStandardGame(difficulty));
-      selectCell(null);
-      setNotesMode(false);
-      setActiveTabState('play');
+      resetForFreshGame();
     },
-    [client, runMutation],
+    [client, resetForFreshGame, runMutation],
   );
 
   const importPuzzle = useCallback(
@@ -361,10 +255,8 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         await flushElapsedTime();
         const snapshot = await client.importPuzzle(raw);
         applySnapshot(snapshot);
-        selectCell(null);
-        setNotesMode(false);
         setActiveModal(null);
-        setActiveTabState('play');
+        resetForFreshGame();
         return null;
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
@@ -372,16 +264,14 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
         setIsBusy(false);
       }
     },
-    [applySnapshot, client, flushElapsedTime],
+    [applySnapshot, client, flushElapsedTime, resetForFreshGame],
   );
 
   const restartGame = useCallback(async () => {
     setActiveModal(null);
     await runMutation(() => client.restartGame());
-    selectCell(null);
-    setNotesMode(false);
-    setActiveTabState('play');
-  }, [client, runMutation, selectCell]);
+    resetForFreshGame();
+  }, [client, resetForFreshGame, runMutation]);
 
   const requestRestart = useCallback(() => {
     if (!game || (game.status !== 'Active' && game.status !== 'Paused')) {
@@ -398,11 +288,9 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     async (isoDate: string) => {
       setActiveModal(null);
       await runMutation(() => client.openDailyChallenge(isoDate));
-      selectCell(null);
-      setNotesMode(false);
-      setActiveTabState('play');
+      resetForFreshGame();
     },
-    [client, runMutation, selectCell],
+    [client, resetForFreshGame, runMutation],
   );
 
   const switchActiveSlot = useCallback(
@@ -438,8 +326,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
       if (!target || target.is_given) {
         return;
       }
-      const useNote = forceNote || notesMode;
-      if (useNote) {
+      if (forceNote || notesMode) {
         if (target.value !== null) {
           return;
         }
@@ -489,22 +376,24 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     if (!game || game.status !== 'Active') {
       return;
     }
-    setIsBusy(true);
-    setErrorMessage(null);
-    try {
-      await flushElapsedTime();
-      const response = await client.requestHint();
-      startTransition(() => {
-        applySnapshot(response.state);
-        selectCell(response.hint.cell);
-      });
-      playSoundCue('hint', mutedRef.current);
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err));
-    } finally {
-      setIsBusy(false);
-    }
-  }, [applySnapshot, client, flushElapsedTime, game]);
+    let hintedCell: number | null = null;
+    await runMutation(
+      async () => {
+        const response = await client.requestHint();
+        hintedCell = response.hint.cell;
+        return response.state;
+      },
+      {
+        transition: true,
+        onSuccess: () => {
+          if (hintedCell !== null) {
+            selectCell(hintedCell);
+          }
+          playSoundCue('hint', mutedRef.current);
+        },
+      },
+    );
+  }, [client, game, runMutation, selectCell]);
 
   const applyHint = useCallback(async () => {
     if (!game?.active_hint || game.status !== 'Active') {
@@ -517,20 +406,8 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     if (!game?.active_hint) {
       return;
     }
-    setIsBusy(true);
-    setErrorMessage(null);
-    try {
-      await flushElapsedTime();
-      const snapshot = await client.dismissHint();
-      startTransition(() => {
-        applySnapshot(snapshot);
-      });
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err));
-    } finally {
-      setIsBusy(false);
-    }
-  }, [applySnapshot, client, flushElapsedTime, game]);
+    await runMutation(() => client.dismissHint(), { transition: true });
+  }, [client, game, runMutation]);
 
   const pauseGame = useCallback(async () => {
     if (!game || game.status !== 'Active') {
@@ -659,8 +536,7 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
           if (active) {
             prevGameRef.current = snapshot.current_game;
             setAppState(snapshot);
-            setPendingElapsedSecs(0);
-            pendingElapsedRef.current = 0;
+            resetPendingElapsed();
           }
         });
       } catch {
@@ -683,14 +559,10 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     void init();
     return () => {
       active = false;
-      if (unlistenPause) {
-        unlistenPause();
-      }
-      if (unlistenMenu) {
-        unlistenMenu();
-      }
+      unlistenPause?.();
+      unlistenMenu?.();
     };
-  }, [client]);
+  }, [client, resetPendingElapsed]);
 
   // Global ⌘/ shortcut for Keyboard Shortcuts cheat sheet and Escape to close open modals.
   useEffect(() => {
