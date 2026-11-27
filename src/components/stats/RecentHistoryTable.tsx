@@ -27,7 +27,7 @@ export function RecentHistoryTable({ records }: RecentHistoryTableProps) {
   const rangeEnd = Math.min(startIdx + PAGE_SIZE, records.length);
 
   return (
-    <div className="flex-1 px-1">
+    <div className="min-w-0 flex-1 px-1 lg:pt-1">
       <h2 className="text-[14px] font-semibold tracking-tight text-[var(--ink-primary)]">
         Recent History
       </h2>

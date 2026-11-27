@@ -61,103 +61,105 @@ export function StatsView() {
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[740px] flex-1 flex-col gap-6 px-6 py-6">
-      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]">
-        <StreakLedgerStrip
-          winStreakCurrent={stats.win_streak_current}
-          winStreakBest={stats.win_streak_best}
-          dailyStreakCurrent={stats.daily_streak_current}
-          dailyStreakBest={stats.daily_streak_best}
-        />
+    <section className="mx-auto flex w-full max-w-[740px] flex-1 flex-col px-4 py-4 sm:px-6 sm:py-6 lg:max-w-[1080px] lg:px-8 lg:py-7">
+      <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
+        <div className="min-w-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]">
+          <StreakLedgerStrip
+            winStreakCurrent={stats.win_streak_current}
+            winStreakBest={stats.win_streak_best}
+            dailyStreakCurrent={stats.daily_streak_current}
+            dailyStreakBest={stats.daily_streak_best}
+          />
 
-        <div className="p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-            <h1 className="text-[14px] font-semibold tracking-tight text-[var(--ink-primary)]">
-              Performance by Difficulty
-            </h1>
-            <div
-              role="tablist"
-              aria-label="Difficulty statistics"
-              className="flex items-center rounded-lg bg-[var(--surface-subtle)] p-0.5"
-            >
-              {DIFFICULTIES.map((diff) => {
-                const selected = diff === selectedDifficulty;
-                return (
-                  <button
-                    key={diff}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => startTransition(() => setSelectedDifficulty(diff))}
-                    className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
-                      selected
-                        ? 'bg-[var(--surface-elevated)] text-[var(--ink-primary)]'
-                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {diff}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <ViewTransition
-            key={selectedDifficulty}
-            enter="vt-fade-in"
-            exit="vt-fade-out"
-            default="none"
-          >
-            <div>
-              <div className="grid grid-cols-3 gap-y-3 sm:grid-cols-6 sm:divide-x sm:divide-[var(--border-hairline)]">
-                <MetricCell label="Completed" value={String(activeDiffStats.games_completed)} />
-                <MetricCell label="Flawless Solves" value={String(activeDiffStats.flawless_solves)} />
-                <MetricCell
-                  label="Best Score"
-                  value={
-                    activeDiffStats.best_score !== null
-                      ? activeDiffStats.best_score.toLocaleString()
-                      : '—'
-                  }
-                />
-                <MetricCell
-                  label="Avg Score"
-                  value={
-                    activeDiffStats.avg_score !== null
-                      ? activeDiffStats.avg_score.toLocaleString()
-                      : '—'
-                  }
-                />
-                <MetricCell
-                  label="Best Time"
-                  value={
-                    activeDiffStats.best_time_secs !== null
-                      ? formatSolveTime(activeDiffStats.best_time_secs)
-                      : '—'
-                  }
-                />
-                <MetricCell
-                  label="Avg Time"
-                  value={
-                    activeDiffStats.avg_time_secs !== null
-                      ? formatSolveTime(activeDiffStats.avg_time_secs)
-                      : '—'
-                  }
-                />
+          <div className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+              <h1 className="text-[14px] font-semibold tracking-tight text-[var(--ink-primary)]">
+                Performance by Difficulty
+              </h1>
+              <div
+                role="tablist"
+                aria-label="Difficulty statistics"
+                className="flex items-center rounded-lg bg-[var(--surface-subtle)] p-0.5"
+              >
+                {DIFFICULTIES.map((diff) => {
+                  const selected = diff === selectedDifficulty;
+                  return (
+                    <button
+                      key={diff}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => startTransition(() => setSelectedDifficulty(diff))}
+                      className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
+                        selected
+                          ? 'bg-[var(--surface-elevated)] text-[var(--ink-primary)]'
+                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {diff}
+                    </button>
+                  );
+                })}
               </div>
-
-              {activeDiffStats.recent_trend && activeDiffStats.recent_trend.length > 0 ? (
-                <DifficultyTrendChart
-                  difficulty={selectedDifficulty}
-                  points={activeDiffStats.recent_trend}
-                />
-              ) : null}
             </div>
-          </ViewTransition>
-        </div>
-      </div>
 
-      <RecentHistoryTable records={stats.recent_history} />
+            <ViewTransition
+              key={selectedDifficulty}
+              enter="vt-fade-in"
+              exit="vt-fade-out"
+              default="none"
+            >
+              <div>
+                <div className="grid grid-cols-3 gap-y-4 sm:grid-cols-6 sm:divide-x sm:divide-[var(--border-hairline)] lg:grid-cols-3 lg:divide-x-0">
+                  <MetricCell label="Completed" value={String(activeDiffStats.games_completed)} />
+                  <MetricCell label="Flawless Solves" value={String(activeDiffStats.flawless_solves)} />
+                  <MetricCell
+                    label="Best Score"
+                    value={
+                      activeDiffStats.best_score !== null
+                        ? activeDiffStats.best_score.toLocaleString()
+                        : '—'
+                    }
+                  />
+                  <MetricCell
+                    label="Avg Score"
+                    value={
+                      activeDiffStats.avg_score !== null
+                        ? activeDiffStats.avg_score.toLocaleString()
+                        : '—'
+                    }
+                  />
+                  <MetricCell
+                    label="Best Time"
+                    value={
+                      activeDiffStats.best_time_secs !== null
+                        ? formatSolveTime(activeDiffStats.best_time_secs)
+                        : '—'
+                    }
+                  />
+                  <MetricCell
+                    label="Avg Time"
+                    value={
+                      activeDiffStats.avg_time_secs !== null
+                        ? formatSolveTime(activeDiffStats.avg_time_secs)
+                        : '—'
+                    }
+                  />
+                </div>
+
+                {activeDiffStats.recent_trend && activeDiffStats.recent_trend.length > 0 ? (
+                  <DifficultyTrendChart
+                    difficulty={selectedDifficulty}
+                    points={activeDiffStats.recent_trend}
+                  />
+                ) : null}
+              </div>
+            </ViewTransition>
+          </div>
+        </div>
+
+        <RecentHistoryTable records={stats.recent_history} />
+      </div>
     </section>
   );
 }
