@@ -452,7 +452,7 @@ describe('Sudoku Play View', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Hard' }));
     expect(screen.getAllByText('4,100').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Daily · Nov 19, 2026/)).toBeInTheDocument();
+    expect(screen.getByText('Nov 19, 2026')).toBeInTheDocument();
   });
 
   it('triggers micro-confetti on the NumberPad when a digit completes all 9 placements', async () => {

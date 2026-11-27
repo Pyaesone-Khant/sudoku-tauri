@@ -68,12 +68,15 @@ export function DifficultyTrendChart({ difficulty, points }: DifficultyTrendChar
   return (
     <div className="mt-4 border-t border-[var(--border-hairline)] pt-3.5">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[12px]">
-          <span className="font-medium text-[var(--ink-secondary)]">
+        <div className="flex items-baseline gap-2.5 text-[12px]">
+          <span className="font-medium text-[var(--ink-primary)]">
             Recent {difficulty} Trend
           </span>
+          <span className="tabular-nums text-[11px] text-[var(--ink-secondary)]">
+            Last {points.length} {points.length === 1 ? 'Game' : 'Games'}
+          </span>
           <span className="tabular-nums text-[11px] text-[var(--ink-muted)]">
-            Last {points.length} {points.length === 1 ? 'Game' : 'Games'} · Latest {latestFormatted}
+            Latest {latestFormatted}
           </span>
         </div>
 
@@ -97,7 +100,7 @@ export function DifficultyTrendChart({ difficulty, points }: DifficultyTrendChar
                 onClick={() => setMetric(opt.id)}
                 className={`rounded-md px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--surface-elevated)] text-[var(--ink-primary)] shadow-xs'
+                    ? 'bg-[var(--surface-elevated)] text-[var(--ink-primary)]'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
