@@ -1,3 +1,4 @@
+import { ViewTransition } from 'react';
 import type { SudokuClient } from './api/sudokuClient';
 import { ImportPuzzleDialog } from './components/board/ImportPuzzleDialog';
 import { NewGameDialog } from './components/board/NewGameDialog';
@@ -19,30 +20,39 @@ function AppShell() {
 
       <main className="relative flex flex-1 flex-col overflow-y-auto">
         {state.errorMessage ? (
-          <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-5">
-            <div
-              role="alert"
-              className="pointer-events-auto flex w-full max-w-[730px] items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--cell-mistake-bg)] px-4 py-2 text-[12px] text-[var(--ink-mistake)] shadow-md"
-            >
-              <span>{state.errorMessage}</span>
-              <button
-                type="button"
-                onClick={actions.clearError}
-                className="font-medium underline hover:opacity-80"
+          <ViewTransition enter="vt-banner-in" exit="vt-banner-out" default="none">
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-5">
+              <div
+                role="alert"
+                className="pointer-events-auto flex w-full max-w-[730px] items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--cell-mistake-bg)] px-4 py-2 text-[12px] text-[var(--ink-mistake)] shadow-md"
               >
-                Dismiss
-              </button>
+                <span>{state.errorMessage}</span>
+                <button
+                  type="button"
+                  onClick={actions.clearError}
+                  className="font-medium underline hover:opacity-80"
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
-          </div>
+          </ViewTransition>
         ) : null}
 
-        {state.activeTab === 'play' ? (
-          <PlayView />
-        ) : state.activeTab === 'daily' ? (
-          <DailyCalendarView />
-        ) : (
-          <StatsView />
-        )}
+        <ViewTransition
+          key={state.activeTab}
+          enter="vt-fade-in"
+          exit="vt-fade-out"
+          default="none"
+        >
+          {state.activeTab === 'play' ? (
+            <PlayView />
+          ) : state.activeTab === 'daily' ? (
+            <DailyCalendarView />
+          ) : (
+            <StatsView />
+          )}
+        </ViewTransition>
       </main>
 
       <NewGameDialog

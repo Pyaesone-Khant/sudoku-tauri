@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState, ViewTransition } from 'react';
 import { Award, Flame, Trophy } from 'lucide-react';
 import {
   DIFFICULTIES,
@@ -128,7 +128,7 @@ export function StatsView() {
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() => setSelectedDifficulty(diff)}
+                    onClick={() => startTransition(() => setSelectedDifficulty(diff))}
                     className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
                       selected
                         ? 'bg-[var(--surface-elevated)] text-[var(--ink-primary)]'
@@ -142,49 +142,58 @@ export function StatsView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-y-3 sm:grid-cols-6 sm:divide-x sm:divide-[var(--border-hairline)]">
-            <MetricCell label="Completed" value={String(activeDiffStats.games_completed)} />
-            <MetricCell label="Flawless Solves" value={String(activeDiffStats.flawless_solves)} />
-            <MetricCell
-              label="Best Score"
-              value={
-                activeDiffStats.best_score !== null
-                  ? activeDiffStats.best_score.toLocaleString()
-                  : '—'
-              }
-            />
-            <MetricCell
-              label="Avg Score"
-              value={
-                activeDiffStats.avg_score !== null
-                  ? activeDiffStats.avg_score.toLocaleString()
-                  : '—'
-              }
-            />
-            <MetricCell
-              label="Best Time"
-              value={
-                activeDiffStats.best_time_secs !== null
-                  ? formatSolveTime(activeDiffStats.best_time_secs)
-                  : '—'
-              }
-            />
-            <MetricCell
-              label="Avg Time"
-              value={
-                activeDiffStats.avg_time_secs !== null
-                  ? formatSolveTime(activeDiffStats.avg_time_secs)
-                  : '—'
-              }
-            />
-          </div>
+          <ViewTransition
+            key={selectedDifficulty}
+            enter="vt-fade-in"
+            exit="vt-fade-out"
+            default="none"
+          >
+            <div>
+              <div className="grid grid-cols-3 gap-y-3 sm:grid-cols-6 sm:divide-x sm:divide-[var(--border-hairline)]">
+                <MetricCell label="Completed" value={String(activeDiffStats.games_completed)} />
+                <MetricCell label="Flawless Solves" value={String(activeDiffStats.flawless_solves)} />
+                <MetricCell
+                  label="Best Score"
+                  value={
+                    activeDiffStats.best_score !== null
+                      ? activeDiffStats.best_score.toLocaleString()
+                      : '—'
+                  }
+                />
+                <MetricCell
+                  label="Avg Score"
+                  value={
+                    activeDiffStats.avg_score !== null
+                      ? activeDiffStats.avg_score.toLocaleString()
+                      : '—'
+                  }
+                />
+                <MetricCell
+                  label="Best Time"
+                  value={
+                    activeDiffStats.best_time_secs !== null
+                      ? formatSolveTime(activeDiffStats.best_time_secs)
+                      : '—'
+                  }
+                />
+                <MetricCell
+                  label="Avg Time"
+                  value={
+                    activeDiffStats.avg_time_secs !== null
+                      ? formatSolveTime(activeDiffStats.avg_time_secs)
+                      : '—'
+                  }
+                />
+              </div>
 
-          {activeDiffStats.recent_trend && activeDiffStats.recent_trend.length > 0 ? (
-            <DifficultyTrendChart
-              difficulty={selectedDifficulty}
-              points={activeDiffStats.recent_trend}
-            />
-          ) : null}
+              {activeDiffStats.recent_trend && activeDiffStats.recent_trend.length > 0 ? (
+                <DifficultyTrendChart
+                  difficulty={selectedDifficulty}
+                  points={activeDiffStats.recent_trend}
+                />
+              ) : null}
+            </div>
+          </ViewTransition>
         </div>
       </div>
 

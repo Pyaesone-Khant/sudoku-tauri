@@ -1,5 +1,6 @@
 import {
   createContext,
+  startTransition,
   use,
   useCallback,
   useEffect,
@@ -311,7 +312,9 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
       if (tab !== 'play' && game?.status === 'Active') {
         void runMutation(() => client.pauseGame());
       }
-      setActiveTabState(tab);
+      startTransition(() => {
+        setActiveTabState(tab);
+      });
     },
     [client, game?.status, runMutation],
   );
@@ -491,8 +494,10 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     try {
       await flushElapsedTime();
       const response = await client.requestHint();
-      applySnapshot(response.state);
-      selectCell(response.hint.cell);
+      startTransition(() => {
+        applySnapshot(response.state);
+        selectCell(response.hint.cell);
+      });
       playSoundCue('hint', mutedRef.current);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : String(err));
@@ -512,8 +517,20 @@ export function GameProvider({ client = tauriSudokuClient, children }: GameProvi
     if (!game?.active_hint) {
       return;
     }
-    await runMutation(() => client.dismissHint());
-  }, [client, game, runMutation]);
+    setIsBusy(true);
+    setErrorMessage(null);
+    try {
+      await flushElapsedTime();
+      const snapshot = await client.dismissHint();
+      startTransition(() => {
+        applySnapshot(snapshot);
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsBusy(false);
+    }
+  }, [applySnapshot, client, flushElapsedTime, game]);
 
   const pauseGame = useCallback(async () => {
     if (!game || game.status !== 'Active') {

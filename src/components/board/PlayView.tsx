@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, ViewTransition } from 'react';
 import { Calendar, Check, Copy, FileInput, Pause, Play, Plus, RotateCcw } from 'lucide-react';
 import {
   DIFFICULTIES,
@@ -115,11 +115,13 @@ export function PlayView() {
   return (
     <section className="relative flex w-full flex-1 items-center justify-center px-6 py-6">
       {game.active_hint ? (
-        <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-6">
-          <div className="pointer-events-auto w-full max-w-[732px]">
-            <HintBanner />
+        <ViewTransition enter="vt-banner-in" exit="vt-banner-out" default="none">
+          <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-6">
+            <div className="pointer-events-auto w-full max-w-[732px]">
+              <HintBanner />
+            </div>
           </div>
-        </div>
+        </ViewTransition>
       ) : null}
 
       <div className="flex items-center justify-center gap-7">

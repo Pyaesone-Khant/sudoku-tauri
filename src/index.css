@@ -72,10 +72,115 @@ body,
   animation: victory-card-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* React 19.3 View Transition API recipes */
+:root {
+  --vt-exit: 120ms;
+  --vt-enter: 160ms;
+  --vt-slide: 220ms;
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-slide-x {
+  from {
+    translate: var(--vt-slide-offset);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+@keyframes vt-slide-y {
+  from {
+    transform: translateY(var(--vt-slide-y-offset, -8px));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* Pin persistent TitleBar chrome cleanly above view transitions */
+::view-transition-group(titlebar) {
+  animation: none;
+  z-index: 100;
+}
+
+::view-transition-old(titlebar),
+::view-transition-new(titlebar) {
+  animation: none;
+}
+
+/* Lateral tab & Difficulty cross-fade */
+::view-transition-old(.vt-fade-out) {
+  animation: var(--vt-exit) ease-in both vt-fade reverse;
+}
+
+::view-transition-new(.vt-fade-in) {
+  animation: var(--vt-enter) ease-out var(--vt-exit) both vt-fade;
+}
+
+/* Floating banner enter/exit (HintBanner & error alert) */
+::view-transition-old(.vt-banner-out) {
+  --vt-slide-y-offset: -8px;
+  animation:
+    var(--vt-exit) ease-in both vt-fade reverse,
+    var(--vt-exit) ease-in both vt-slide-y reverse;
+}
+
+::view-transition-new(.vt-banner-in) {
+  --vt-slide-y-offset: -8px;
+  animation:
+    var(--vt-enter) ease-out both vt-fade,
+    var(--vt-enter) cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-y;
+}
+
+/* Ordered directional slide for Daily Challenge month navigation */
+::view-transition-new(.vt-slide-from-right) {
+  --vt-slide-offset: 36px;
+  animation:
+    var(--vt-enter) ease-out 40ms both vt-fade,
+    var(--vt-slide) cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-x;
+}
+
+::view-transition-old(.vt-slide-to-left) {
+  --vt-slide-offset: -36px;
+  animation:
+    var(--vt-exit) ease-in both vt-fade reverse,
+    var(--vt-slide) cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-x reverse;
+}
+
+::view-transition-new(.vt-slide-from-left) {
+  --vt-slide-offset: -36px;
+  animation:
+    var(--vt-enter) ease-out 40ms both vt-fade,
+    var(--vt-slide) cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-x;
+}
+
+::view-transition-old(.vt-slide-to-right) {
+  --vt-slide-offset: 36px;
+  animation:
+    var(--vt-exit) ease-in both vt-fade reverse,
+    var(--vt-slide) cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-x reverse;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cell-complete,
   .animate-micro-confetti,
   .animate-victory-enter {
     animation: none !important;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

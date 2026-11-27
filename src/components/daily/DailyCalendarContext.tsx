@@ -1,9 +1,12 @@
 import {
+  addTransitionType,
   createContext,
+  startTransition,
   use,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -83,59 +86,82 @@ export function DailyCalendarProvider({ children }: { children: ReactNode }) {
   const [calendar, setCalendar] = useState<DailyCalendarMonth | null>(null);
   const [selectedDayNum, setSelectedDayNum] = useState<number>(today.day);
   const [loading, setLoading] = useState(true);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     let active = true;
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     void gameActions
-      .loadDailyCalendar(cursor.year, cursor.month)
+      .loadDailyCalendar(today.year, today.month)
       .then((monthData) => {
-        if (active) {
+        if (active && seq === requestSeqRef.current) {
           setCalendar(monthData);
-          const isCurrentMonth =
-            cursor.year === monthData.today.year && cursor.month === monthData.today.month;
-          setSelectedDayNum((prev) => {
-            if (isCurrentMonth && prev > monthData.days.length) {
-              return monthData.today.day;
-            }
-            return Math.min(Math.max(1, prev), monthData.days.length);
-          });
+          setSelectedDayNum((prev) =>
+            prev > monthData.days.length
+              ? monthData.today.day
+              : Math.min(Math.max(1, prev), monthData.days.length),
+          );
           setLoading(false);
         }
       })
       .catch(() => {
-        if (active) {
+        if (active && seq === requestSeqRef.current) {
           setLoading(false);
         }
       });
     return () => {
       active = false;
     };
-  }, [cursor.month, cursor.year, gameActions]);
+  }, [gameActions, today.month, today.year]);
 
   const canGoNextMonth =
     cursor.year < today.year || (cursor.year === today.year && cursor.month < today.month);
 
+  const navigateMonth = useCallback(
+    (nextCursor: { year: number; month: number }, direction: 'prev' | 'next') => {
+      const seq = ++requestSeqRef.current;
+      void gameActions
+        .loadDailyCalendar(nextCursor.year, nextCursor.month)
+        .then((monthData) => {
+          if (seq !== requestSeqRef.current) {
+            return;
+          }
+          startTransition(() => {
+            addTransitionType(direction === 'next' ? 'month-next' : 'month-prev');
+            setCursor(nextCursor);
+            setCalendar(monthData);
+            setSelectedDayNum(1);
+            setLoading(false);
+          });
+        })
+        .catch(() => {
+          if (seq === requestSeqRef.current) {
+            setLoading(false);
+          }
+        });
+    },
+    [gameActions],
+  );
+
   const goPrevMonth = useCallback(() => {
-    setSelectedDayNum(1);
-    setCursor((prev) =>
-      prev.month === 1
-        ? { year: prev.year - 1, month: 12 }
-        : { year: prev.year, month: prev.month - 1 },
-    );
-  }, []);
+    const nextCursor =
+      cursor.month === 1
+        ? { year: cursor.year - 1, month: 12 }
+        : { year: cursor.year, month: cursor.month - 1 };
+    navigateMonth(nextCursor, 'prev');
+  }, [cursor.month, cursor.year, navigateMonth]);
 
   const goNextMonth = useCallback(() => {
     if (!canGoNextMonth) {
       return;
     }
-    setSelectedDayNum(1);
-    setCursor((prev) =>
-      prev.month === 12
-        ? { year: prev.year + 1, month: 1 }
-        : { year: prev.year, month: prev.month + 1 },
-    );
-  }, [canGoNextMonth]);
+    const nextCursor =
+      cursor.month === 12
+        ? { year: cursor.year + 1, month: 1 }
+        : { year: cursor.year, month: cursor.month + 1 };
+    navigateMonth(nextCursor, 'next');
+  }, [canGoNextMonth, cursor.month, cursor.year, navigateMonth]);
 
   const playDay = useCallback(
     (day: DailyCalendarDay) => {
