@@ -42,7 +42,7 @@ export function PlaySidebar() {
   };
 
   return (
-    <aside className="flex w-[252px] shrink-0 flex-col gap-3.5">
+    <aside className="flex w-full max-w-[420px] shrink-0 flex-col gap-3.5 min-[680px]:w-[252px] min-[680px]:max-w-none lg:w-[276px]">
       {/* Zone 1: Header + Quiet Utility Icons */}
       <div className="flex min-h-[40px] items-center justify-between gap-2">
         <div className="min-w-0">

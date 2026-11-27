@@ -12,7 +12,7 @@ export function WelcomeScreen() {
   const todayIso = state.appState ? formatIsoDate(state.appState.today) : null;
 
   return (
-    <section className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 py-8 text-center">
+    <section className="mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center justify-center px-4 py-6 text-center sm:px-6 sm:py-8">
       <h1 className="text-[24px] font-semibold tracking-tight text-[var(--ink-primary)]">
         Start a Puzzle
       </h1>

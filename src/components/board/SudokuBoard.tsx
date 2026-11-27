@@ -129,7 +129,7 @@ export function SudokuBoard() {
   const hintTargetCell = game.active_hint ? game.active_hint.cell : -1;
 
   return (
-    <div className="relative aspect-square w-[clamp(320px,min(456px,calc(100vh-140px),calc(100vw-324px)),456px)] shrink-0 overflow-hidden rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)]">
+    <div className="relative aspect-square w-full max-w-[420px] shrink-0 overflow-hidden rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)] min-[680px]:w-[clamp(300px,min(540px,calc(100vh-136px),calc(100vw-348px)),540px)] min-[680px]:max-w-none">
       <div
         role="grid"
         aria-label="Sudoku board"

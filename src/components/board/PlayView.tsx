@@ -30,18 +30,18 @@ export function PlayView() {
   }
 
   return (
-    <section className="relative flex w-full flex-1 items-center justify-center px-6 py-6">
+    <section className="relative flex w-full flex-1 items-center justify-center px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
       {game.active_hint ? (
         <ViewTransition enter="vt-banner-in" exit="vt-banner-out" default="none">
-          <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-6">
-            <div className="pointer-events-auto w-full max-w-[732px]">
+          <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4 sm:px-6">
+            <div className="pointer-events-auto w-full max-w-[740px] lg:max-w-[900px]">
               <HintBanner />
             </div>
           </div>
         </ViewTransition>
       ) : null}
 
-      <div className="flex items-center justify-center gap-7">
+      <div className="flex w-full max-w-[740px] flex-col items-center justify-center gap-5 min-[680px]:flex-row min-[680px]:gap-6 lg:max-w-[900px] lg:gap-9">
         <SudokuBoard />
         <PlaySidebar />
       </div>

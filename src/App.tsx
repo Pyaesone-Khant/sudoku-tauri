@@ -21,10 +21,10 @@ function AppShell() {
       <main className="relative flex flex-1 flex-col overflow-y-auto">
         {state.errorMessage ? (
           <ViewTransition enter="vt-banner-in" exit="vt-banner-out" default="none">
-            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-5">
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4 sm:px-6">
               <div
                 role="alert"
-                className="pointer-events-auto flex w-full max-w-[730px] items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--cell-mistake-bg)] px-4 py-2 text-[12px] text-[var(--ink-mistake)] shadow-md"
+                className="pointer-events-auto flex w-full max-w-[740px] items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--cell-mistake-bg)] px-4 py-2 text-[12px] text-[var(--ink-mistake)] shadow-md lg:max-w-[900px]"
               >
                 <span>{state.errorMessage}</span>
                 <button

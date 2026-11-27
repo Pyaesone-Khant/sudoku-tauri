@@ -23,7 +23,7 @@ export function TitleBar() {
       className="relative z-30 grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85 px-4 backdrop-blur-md"
     >
       <div data-tauri-drag-region className="flex items-center pl-16">
-        <span className="text-[13px] font-semibold tracking-tight text-[var(--ink-primary)]">
+        <span className="hidden text-[13px] font-semibold tracking-tight text-[var(--ink-primary)] sm:inline">
           Sudoku
         </span>
       </div>
