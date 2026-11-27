@@ -1,5 +1,6 @@
 import { Award, Check, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
-import { formatDisplayDate, type DailyCalendarDay, type DailyDate } from '../../api/types';
+import { formatDisplayDate } from '../../api/types';
+import { useDailyCalendar } from './DailyCalendarContext';
 
 const WEEKDAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
@@ -9,38 +10,17 @@ function firstWeekdayOffset(year: number, month: number): number {
   return (jsDay + 6) % 7;
 }
 
-interface DailyMonthGridProps {
-  year: number;
-  month: number;
-  monthLabel: string;
-  days: readonly DailyCalendarDay[];
-  today: DailyDate;
-  selectedDayNum: number;
-  loading: boolean;
-  canGoNextMonth: boolean;
-  onPrevMonth: () => void;
-  onNextMonth: () => void;
-  onSelectDay: (day: number) => void;
-}
-
 /**
- * Monthly 7-column Daily Challenge calendar grid with month navigation and completion badges.
+ * Monthly 7-column Daily Challenge calendar grid consuming scoped `DailyCalendarContext`.
  */
-export function DailyMonthGrid({
-  year,
-  month,
-  monthLabel,
-  days,
-  today,
-  selectedDayNum,
-  loading,
-  canGoNextMonth,
-  onPrevMonth,
-  onNextMonth,
-  onSelectDay,
-}: DailyMonthGridProps) {
-  const leadingBlanks = firstWeekdayOffset(year, month);
-  const trailingBlanks = loading ? 0 : Math.max(0, 42 - (leadingBlanks + days.length));
+export function DailyMonthGrid() {
+  const { state, actions, meta } = useDailyCalendar();
+  const { cursor, monthLabel, calendar, selectedDayNum, canGoNextMonth } = state;
+
+  const days = calendar?.days ?? [];
+  const today = calendar?.today ?? { year: cursor.year, month: cursor.month, day: 1 };
+  const leadingBlanks = firstWeekdayOffset(cursor.year, cursor.month);
+  const trailingBlanks = meta.loading ? 0 : Math.max(0, 42 - (leadingBlanks + days.length));
 
   return (
     <div className="w-[410px] shrink-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5 shadow-xs">
@@ -51,7 +31,7 @@ export function DailyMonthGrid({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={onPrevMonth}
+            onClick={actions.goPrevMonth}
             aria-label="Previous month"
             className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
           >
@@ -60,7 +40,7 @@ export function DailyMonthGrid({
           <button
             type="button"
             disabled={!canGoNextMonth}
-            onClick={onNextMonth}
+            onClick={actions.goNextMonth}
             aria-label="Next month"
             className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-30"
           >
@@ -77,7 +57,7 @@ export function DailyMonthGrid({
         ))}
       </div>
 
-      {loading ? (
+      {meta.loading ? (
         <div className="flex h-[324px] items-center justify-center text-[12px] text-[var(--ink-secondary)]">
           Loading calendar…
         </div>
@@ -113,7 +93,7 @@ export function DailyMonthGrid({
               <button
                 key={entry.date.day}
                 type="button"
-                onClick={() => onSelectDay(entry.date.day)}
+                onClick={() => actions.selectDay(entry.date.day)}
                 aria-label={`${formatDisplayDate(entry.date)}, ${entry.difficulty}, ${entry.state.status}`}
                 aria-pressed={isSelected}
                 className={`relative flex aspect-square flex-col items-center justify-center rounded-lg text-[12px] transition-colors ${cellStyle} ${

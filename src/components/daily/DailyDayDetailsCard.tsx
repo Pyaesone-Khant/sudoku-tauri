@@ -1,23 +1,19 @@
 import { Check, Lock, Play } from 'lucide-react';
-import {
-  formatDisplayDate,
-  formatIsoDate,
-  formatSolveTime,
-  type DailyCalendarDay,
-} from '../../api/types';
+import { formatDisplayDate, formatSolveTime } from '../../api/types';
 import { CTA_PRIMARY } from '../ui/cta';
-
-interface DailyDayDetailsCardProps {
-  day: DailyCalendarDay;
-  isBusy: boolean;
-  onPlayDaily: (isoDate: string) => void;
-}
+import { useDailyCalendar } from './DailyCalendarContext';
 
 /**
- * Focused inspector card for the selected Daily Challenge date:
- * displays completion metrics, future unlock date, or primary Play/Resume action.
+ * Focused inspector card for the selected Daily Challenge date consuming `DailyCalendarContext`.
  */
-export function DailyDayDetailsCard({ day, isBusy, onPlayDaily }: DailyDayDetailsCardProps) {
+export function DailyDayDetailsCard() {
+  const { state, actions, meta } = useDailyCalendar();
+  const day = state.selectedDay;
+
+  if (!day) {
+    return null;
+  }
+
   return (
     <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5 shadow-xs">
       <div className="flex items-start justify-between gap-2">
@@ -69,8 +65,8 @@ export function DailyDayDetailsCard({ day, isBusy, onPlayDaily }: DailyDayDetail
         <div className="mt-5">
           <button
             type="button"
-            disabled={isBusy}
-            onClick={() => onPlayDaily(formatIsoDate(day.date))}
+            disabled={meta.isBusy}
+            onClick={() => actions.playDay(day)}
             className={`w-full ${CTA_PRIMARY}`}
           >
             <Play className="h-3.5 w-3.5 fill-current" />

@@ -1,30 +1,22 @@
 import { Award, Flame } from 'lucide-react';
-
-interface DailyProgressOverviewProps {
-  streakCurrent: number;
-  streakBest: number;
-  solvedCount: number;
-  unlockedCount: number;
-  flawlessCount: number;
-  nextUnsolvedDay: number | null;
-  onJumpToNextUnsolved: (day: number) => void;
-}
+import { useDailyCalendar } from './DailyCalendarContext';
 
 /**
  * Unified Daily Streak & Monthly Progress overview panel above the selected day inspector.
- * Keeps metrics typographically open instead of wrapping each row in separate card borders.
+ * Consumes scoped `DailyCalendarContext` cleanly with zero prop drilling.
  */
-export function DailyProgressOverview({
-  streakCurrent,
-  streakBest,
-  solvedCount,
-  unlockedCount,
-  flawlessCount,
-  nextUnsolvedDay,
-  onJumpToNextUnsolved,
-}: DailyProgressOverviewProps) {
+export function DailyProgressOverview() {
+  const { state, actions } = useDailyCalendar();
+  const { calendar, monthStats } = state;
+
+  if (!calendar) {
+    return null;
+  }
+
   const completionPct =
-    unlockedCount > 0 ? Math.round((solvedCount / unlockedCount) * 100) : 0;
+    monthStats.unlockedCount > 0
+      ? Math.round((monthStats.solvedCount / monthStats.unlockedCount) * 100)
+      : 0;
 
   return (
     <div className="space-y-4 px-1">
@@ -41,10 +33,10 @@ export function DailyProgressOverview({
         </div>
         <div className="text-right">
           <div className="tabular-nums text-[22px] font-bold leading-none text-[var(--ink-primary)]">
-            {streakCurrent}
+            {calendar.daily_streak_current}
           </div>
           <div className="tabular-nums mt-1 text-[11px] text-[var(--ink-secondary)]">
-            Best {streakBest}
+            Best {calendar.daily_streak_best}
           </div>
         </div>
       </div>
@@ -56,7 +48,7 @@ export function DailyProgressOverview({
             Monthly Progress
           </span>
           <span className="tabular-nums text-[11px] font-medium text-[var(--ink-secondary)]">
-            {solvedCount} / {unlockedCount} solved
+            {monthStats.solvedCount} / {monthStats.unlockedCount} solved
           </span>
         </div>
 
@@ -70,12 +62,16 @@ export function DailyProgressOverview({
         <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-[var(--ink-secondary)]">
           <span className="inline-flex items-center gap-1.5">
             <Award className="h-3.5 w-3.5 text-[var(--ink-gold)]" />
-            <span className="tabular-nums">{flawlessCount} Flawless</span>
+            <span className="tabular-nums">{monthStats.flawlessCount} Flawless</span>
           </span>
-          {nextUnsolvedDay !== null ? (
+          {monthStats.nextUnsolvedDay !== null ? (
             <button
               type="button"
-              onClick={() => onJumpToNextUnsolved(nextUnsolvedDay)}
+              onClick={() => {
+                if (monthStats.nextUnsolvedDay !== null) {
+                  actions.selectDay(monthStats.nextUnsolvedDay);
+                }
+              }}
               className="rounded-md bg-[var(--cta-tonal-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--cta-tonal-ink)] transition-colors hover:bg-[var(--cta-tonal-hover)]"
             >
               Next Unsolved
