@@ -10,11 +10,11 @@ import { DailyProgressOverview } from './DailyProgressOverview';
 export function DailyCalendarView() {
   return (
     <DailyCalendarProvider>
-      <section className="flex w-full flex-1 items-center justify-center px-6 py-6">
-        <div className="flex items-start justify-center gap-7">
+      <section className="mx-auto flex w-full max-w-[740px] flex-1 items-center justify-center px-4 py-4 sm:px-6 sm:py-6 lg:max-w-[900px] lg:px-8 lg:py-7">
+        <div className="grid w-full grid-cols-1 items-start gap-5 min-[680px]:grid-cols-[minmax(0,1fr)_248px] min-[680px]:gap-6 lg:grid-cols-[minmax(0,1fr)_288px] lg:gap-8">
           <DailyMonthGrid />
 
-          <aside className="flex w-[264px] shrink-0 flex-col gap-5">
+          <aside className="flex w-full min-w-0 flex-col gap-5">
             <DailyProgressOverview />
             <DailyDayDetailsCard />
           </aside>

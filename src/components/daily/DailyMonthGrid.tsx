@@ -24,7 +24,7 @@ export function DailyMonthGrid() {
   const trailingBlanks = meta.loading ? 0 : Math.max(0, 42 - (leadingBlanks + days.length));
 
   return (
-    <div className="w-[410px] shrink-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5">
+    <div className="w-full min-w-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-4 sm:p-5">
       <div className="mb-3.5 flex items-center justify-between">
         <h1 className="text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
           {monthLabel}
