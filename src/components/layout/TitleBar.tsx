@@ -151,8 +151,8 @@ export function TitleBar() {
             </div>
 
             <div className="mt-3 space-y-2 border-t border-[var(--border-hairline)] pt-2.5">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
-                Play Rules
+              <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                Play rules
               </div>
               <PreferenceSwitchRow
                 label="Show Mistake alerts"

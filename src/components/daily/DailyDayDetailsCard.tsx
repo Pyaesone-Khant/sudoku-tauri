@@ -15,15 +15,14 @@ export function DailyDayDetailsCard() {
   }
 
   return (
-    <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5 shadow-xs">
+    <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-[17px] font-semibold tracking-tight text-[var(--ink-primary)]">
             {formatDisplayDate(day.date)}
           </h2>
-          <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">
-            Difficulty:{' '}
-            <span className="font-medium text-[var(--ink-primary)]">{day.difficulty}</span>
+          <p className="mt-1 text-[12px] font-medium text-[var(--ink-secondary)]">
+            {day.difficulty}
           </p>
         </div>
       </div>

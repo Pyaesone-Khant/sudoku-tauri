@@ -8,9 +8,9 @@ Authoritative UI/UX design contract for the Sudoku macOS desktop app. It defines
 
 ## 1. Aesthetic Philosophy & Bundle Constraints
 
-- **macOS Desktop Minimalism:** Calm, high-clarity paper surfaces (`--surface-canvas`) paired with elevated cards (`--surface-elevated`), subtle `1px` hairlines (`--border-hairline`), and restrained semantic accents.
+- **macOS Stationery Minimalism:** Calm archival paper surfaces (`--surface-canvas`) paired with crisp elevated sheets (`--surface-elevated`), `1px` hairlines (`--border-hairline`), and fountain-ink cobalt accents. Avoid stacking identical bordered cards or putting drop shadows on flat inline surfaces—reserve shadows strictly for floating overlays (`TitleBar` popover, `HintBanner`, `ModalShell`, `VictorySummary`).
 - **Zero Heavy UI Libraries:** Rely solely on Tailwind CSS utilities, `lucide-react` outline icons, system typography, and synthesized Web Audio (`src/audio/soundEngine.ts`) to keep the compiled macOS `.app` bundle lightweight.
-- **Canonical Copy:** Every UI label and status string must use the canonical domain terms in [CONTEXT.md](./CONTEXT.md) (`Puzzle`, `Game`, `Daily Challenge`, `Difficulty`, `Given`, `Notes`, `Mistake`, `Hint`, `Solve Time`, `Final Score`, `Flawless Solve`, `Daily Streak`, `Win Streak`).
+- **Canonical Copy & Sentence Case:** Every UI label and status string must use the canonical domain terms in [CONTEXT.md](./CONTEXT.md) (`Puzzle`, `Game`, `Daily Challenge`, `Difficulty`, `Given`, `Notes`, `Mistake`, `Hint`, `Solve Time`, `Final Score`, `Flawless Solve`, `Daily Streak`, `Win Streak`). Prefer clean sentence-case section headings (no tracked-out ALL-CAPS eyebrows) and typographic spacing over middle-dot (`·`) joined metadata strings.
 
 ---
 
@@ -32,6 +32,7 @@ Components must **never** hardcode `#hex` colors or Tailwind default palette cla
 ## 3. Typography & Numeric Precision ([index.css](./src/index.css))
 
 - **Font Stack:** Native macOS system typography (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif`).
+- **Grid Weight Contrast:** `Given` digits render `font-semibold` (`--ink-primary`), while player-entered and hinted digits render `font-normal` (`--accent` / `--ink-success`) so printed clues remain distinguishable from player entries even without color.
 - **Tabular Figures (Mandatory):** Apply `.tabular-nums` to all ticking timers (`Solve Time`), scores (`Earned Score`, `Time Bonus`, `Penalty`, `Final Score`), streaks, `NumberPad` counters, calendar numbers, board digits, and `Notes` so updating numbers never shifts adjacent layouts.
 - **Scale Hierarchy:**
   - `10px–11px`: Metric captions, utility strips, compact chips, trend toggles.
