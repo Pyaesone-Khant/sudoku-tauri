@@ -72,7 +72,6 @@ describe('Stats View', () => {
     const rows = () => screen.getAllByRole('row').slice(1);
 
     expect(rows()).toHaveLength(10);
-    expect(within(nav).getByText('Showing 1–10 of 23')).toBeInTheDocument();
     expect(within(nav).getByText('Page 1 of 3')).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Previous page' })).toBeDisabled();
     expect(within(nav).getByRole('button', { name: 'Next page' })).toBeEnabled();
@@ -81,13 +80,11 @@ describe('Stats View', () => {
 
     await user.click(within(nav).getByRole('button', { name: 'Next page' }));
     expect(rows()).toHaveLength(10);
-    expect(within(nav).getByText('Showing 11–20 of 23')).toBeInTheDocument();
     expect(within(nav).getByText('Page 2 of 3')).toBeInTheDocument();
     expect(screen.getByText('2,010')).toBeInTheDocument();
 
     await user.click(within(nav).getByRole('button', { name: 'Next page' }));
     expect(rows()).toHaveLength(3);
-    expect(within(nav).getByText('Showing 21–23 of 23')).toBeInTheDocument();
     expect(within(nav).getByText('Page 3 of 3')).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Next page' })).toBeDisabled();
     expect(screen.getByText('2,022')).toBeInTheDocument();

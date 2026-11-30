@@ -1,83 +1,93 @@
-import { Check, Lock, Play } from 'lucide-react';
-import { formatDisplayDate, formatSolveTime } from '../../api/types';
-import { CTA_PRIMARY } from '../ui/cta';
-import { useDailyCalendar } from './DailyCalendarContext';
+import { Check, Lock, Play } from "lucide-react";
+import { formatDisplayDate, formatSolveTime } from "../../api/types";
+import { CTA_PRIMARY } from "../ui/cta";
+import { useDailyCalendar } from "./DailyCalendarContext";
 
 /**
  * Focused inspector card for the selected Daily Challenge date consuming `DailyCalendarContext`.
  */
 export function DailyDayDetailsCard() {
-  const { state, actions, meta } = useDailyCalendar();
-  const day = state.selectedDay;
+	const { state, actions, meta } = useDailyCalendar();
+	const day = state.selectedDay;
 
-  if (!day) {
-    return null;
-  }
+	if (!day) {
+		return null;
+	}
 
-  return (
-    <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-[17px] font-semibold tracking-tight text-[var(--ink-primary)]">
-            {formatDisplayDate(day.date)}
-          </h2>
-          <p className="mt-1 text-[12px] font-medium text-[var(--ink-secondary)]">
-            {day.difficulty}
-          </p>
-        </div>
-      </div>
+	return (
+		<div className="rounded-2xl border border-(--border-hairline) bg-(--surface-elevated) p-5">
+			<div className="flex items-start justify-between gap-2">
+				<div>
+					<h2 className="text-[17px] font-semibold tracking-tight text-(--ink-primary)">
+						{formatDisplayDate(day.date)}
+					</h2>
+					<p className="mt-1 text-[12px] font-medium text-(--ink-secondary)">
+						{day.difficulty}
+					</p>
+				</div>
+			</div>
 
-      {day.state.status === 'Completed' ? (
-        <div className="mt-5 space-y-2.5 border-t border-[var(--border-hairline)] pt-4 text-[12px]">
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--ink-secondary)]">Status</span>
-            <span className="inline-flex items-center gap-1 font-medium text-[var(--ink-success)]">
-              <Check className="h-3.5 w-3.5" />
-              {day.state.record.flawless ? 'Flawless Solve' : 'Completed'}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--ink-secondary)]">Final Score</span>
-            <span className="tabular-nums font-semibold text-[var(--ink-primary)]">
-              {day.state.record.score.final_score.toLocaleString()}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--ink-secondary)]">Solve Time</span>
-            <span className="tabular-nums font-medium text-[var(--ink-primary)]">
-              {formatSolveTime(day.state.record.solve_time_secs)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--ink-secondary)]">Mistakes / Hints</span>
-            <span className="tabular-nums font-medium text-[var(--ink-primary)]">
-              {day.state.record.mistakes} / {day.state.record.hints_used}
-            </span>
-          </div>
-        </div>
-      ) : day.state.status === 'FutureLocked' ? (
-        <div className="mt-5 flex items-center gap-2 rounded-xl bg-[var(--surface-canvas)] px-3.5 py-3 text-[12px] text-[var(--ink-secondary)]">
-          <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-          <span>Unlocks on {formatDisplayDate(day.date)}.</span>
-        </div>
-      ) : (
-        <div className="mt-5">
-          <button
-            type="button"
-            disabled={meta.isBusy}
-            onClick={() => actions.playDay(day)}
-            className={`w-full ${CTA_PRIMARY}`}
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-            {day.state.status === 'InProgress'
-              ? 'Resume Daily Challenge'
-              : 'Play Daily Challenge'}
-          </button>
-          <p className="mt-3 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
-            Your active Standard Game slot stays paused while you play.
-          </p>
-        </div>
-      )}
-    </div>
-  );
+			{day.state.status === "Completed" ? (
+				<div className="mt-5 space-y-2.5 border-t border-(--border-hairline) pt-4 text-[12px]">
+					<div className="flex items-center justify-between">
+						<span className="text-(--ink-secondary)">Status</span>
+						<span className="inline-flex items-center gap-1 font-medium text-(--ink-success)">
+							<Check className="size-3.5" />
+							{day.state.record.flawless
+								? "Flawless Solve"
+								: "Completed"}
+						</span>
+					</div>
+					<div className="flex items-center justify-between">
+						<span className="text-(--ink-secondary)">
+							Final Score
+						</span>
+						<span className="tabular-nums font-semibold text-(--ink-primary)">
+							{day.state.record.score.final_score.toLocaleString()}
+						</span>
+					</div>
+					<div className="flex items-center justify-between">
+						<span className="text-(--ink-secondary)">
+							Solve Time
+						</span>
+						<span className="tabular-nums font-medium text-(--ink-primary)">
+							{formatSolveTime(day.state.record.solve_time_secs)}
+						</span>
+					</div>
+					<div className="flex items-center justify-between">
+						<span className="text-(--ink-secondary)">
+							Mistakes / Hints
+						</span>
+						<span className="tabular-nums font-medium text-(--ink-primary)">
+							{day.state.record.mistakes} /{" "}
+							{day.state.record.hints_used}
+						</span>
+					</div>
+				</div>
+			) : day.state.status === "FutureLocked" ? (
+				<div className="mt-5 flex items-center gap-2 rounded-xl bg-(--surface-canvas) px-3.5 py-3 text-[12px] text-(--ink-secondary)">
+					<Lock className="size-3.5 shrink-0 text-(--ink-muted)" />
+					<span>Unlocks on {formatDisplayDate(day.date)}.</span>
+				</div>
+			) : (
+				<div className="mt-5">
+					<button
+						type="button"
+						disabled={meta.isBusy}
+						onClick={() => actions.playDay(day)}
+						className={`w-full ${CTA_PRIMARY}`}
+					>
+						<Play className="size-3.5 fill-current" />
+						{day.state.status === "InProgress"
+							? "Resume Daily Challenge"
+							: "Play Daily Challenge"}
+					</button>
+					<p className="mt-3 text-[11px] leading-relaxed text-(--ink-secondary)">
+						Your active Standard Game slot stays paused while you
+						play.
+					</p>
+				</div>
+			)}
+		</div>
+	);
 }
